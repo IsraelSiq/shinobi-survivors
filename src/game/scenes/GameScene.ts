@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
 import {
+  ENEMY_ART_MAP,
+  PICKUP_ART_MAP,
+  VILLAGE_DECOR_PROPS,
+  getElementIconFrame,
+  getSkillIconFrame,
+  playAnimSafe,
+  resolveTextureKey,
+  spawnArtVfx,
+} from '../art';
+import {
   ELEMENT_BY_ID,
   ENEMY_ARCHETYPES,
   FUSION_SKILL_IDS,
@@ -184,7 +194,7 @@ export class GameScene extends Phaser.Scene {
   private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
   private isFiringUltimate = false;
   private cloneSprites: Phaser.GameObjects.Image[] = [];
-  private toadSprite: Phaser.GameObjects.Image | null = null;
+  private toadSprite: Phaser.GameObjects.Sprite | null = null;
   private serpentSprite: Phaser.GameObjects.Image | null = null;
   private armedLogs: Array<{
     sprite: Phaser.GameObjects.Image;
@@ -254,6 +264,10 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
+  preload(): void {
+    this.load.pack('art', 'assets/pack.json', 'art');
+  }
+
   create(): void {
     const params = new URLSearchParams(window.location.search);
     const seedParam = params.get('seed');
@@ -273,10 +287,15 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
 
-    // Repeating dojo stone ground
-    this.add
-      .tileSprite(WORLD_SIZE / 2, WORLD_SIZE / 2, WORLD_SIZE, WORLD_SIZE, 'arena_tile')
+    // Arena ground: uses Gemini village tile when loaded, falling back to procedural dojo tile
+    const groundKey = resolveTextureKey(this, 'art_village_tiles', 'arena_tile');
+    const ground = this.add
+      .tileSprite(WORLD_SIZE / 2, WORLD_SIZE / 2, WORLD_SIZE, WORLD_SIZE, groundKey, groundKey === 'art_village_tiles' ? 0 : undefined)
       .setDepth(0);
+    if (groundKey === 'art_village_tiles') {
+      ground.setTileScale(1.5, 1.5).setTint(0xc8d2c6);
+      this.decorateVillageArena();
+    }
 
     // Subtle arena boundary
     const border = this.add.graphics().setDepth(1);
@@ -295,12 +314,19 @@ export class GameScene extends Phaser.Scene {
       .setVisible(false)
       .setDepth(4);
 
-    // Player
+    // Player (animated Gemini shinobi with procedural fallback)
+    const playerKey = resolveTextureKey(this, 'art_shinobi', 'player_shinobi');
     this.player = this.physics.add
-      .sprite(WORLD_SIZE / 2, WORLD_SIZE / 2, 'player_shinobi')
+      .sprite(WORLD_SIZE / 2, WORLD_SIZE / 2, playerKey)
       .setDepth(10)
       .setCollideWorldBounds(true);
-    this.player.setCircle(14, 8, 8);
+    if (playerKey === 'art_shinobi') {
+      this.player.setOrigin(24 / 48, 44 / 48);
+      this.player.setCircle(14, 10, 20);
+      playAnimSafe(this.player, 'art_shinobi_idle_down');
+    } else {
+      this.player.setCircle(14, 8, 8);
+    }
 
     // Groups
     this.enemies = this.physics.add.group();
@@ -363,6 +389,34 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', () => this.layoutUi());
     this.layoutUi();
     this.showTitleOverlay();
+  }
+
+  private decorateVillageArena(): void {
+    // Landmarks near center + deterministic village props scattered across the arena (depth 1-2, non-blocking)
+    const center = WORLD_SIZE / 2;
+    if (this.textures.exists('art_prop_torii')) {
+      this.add.image(center, center - 240, 'art_prop_torii').setDepth(2).setAlpha(0.92);
+    }
+    if (this.textures.exists('art_prop_house_front')) {
+      this.add.image(center - 360, center - 260, 'art_prop_house_front').setDepth(2).setAlpha(0.9);
+      this.add.image(center + 360, center - 260, 'art_prop_house_front').setDepth(2).setAlpha(0.9);
+    }
+
+    const available = VILLAGE_DECOR_PROPS.filter((k) => this.textures.exists(k));
+    if (available.length === 0) return;
+
+    const decorRng = createSeededRng(4242);
+    for (let i = 0; i < 65; i++) {
+      const px = 90 + decorRng() * (WORLD_SIZE - 180);
+      const py = 90 + decorRng() * (WORLD_SIZE - 180);
+      // Keep the immediate spawn clearing open
+      if (Phaser.Math.Distance.Between(px, py, center, center) < 170) continue;
+      const key = available[Math.floor(decorRng() * available.length)];
+      this.add
+        .image(Math.round(px), Math.round(py), key)
+        .setDepth(key.includes('grass') || key.includes('pebbles') ? 1 : 2)
+        .setAlpha(key.includes('grass') || key.includes('pebbles') ? 0.78 : 0.9);
+    }
   }
 
   private setupVirtualJoystick(): void {
@@ -887,7 +941,22 @@ export class GameScene extends Phaser.Scene {
 
     if (mx !== 0 || my !== 0) {
       this.lastMoveDir.set(mx, my).normalize();
-      this.player.setFlipX(mx < 0);
+      if (Math.abs(mx) >= Math.abs(my)) {
+        this.player.setFlipX(mx < 0);
+        playAnimSafe(this.player, 'art_shinobi_run_right');
+      } else {
+        this.player.setFlipX(false);
+        playAnimSafe(this.player, my < 0 ? 'art_shinobi_run_up' : 'art_shinobi_run_down');
+      }
+    } else {
+      const dir = this.lastMoveDir;
+      if (Math.abs(dir.x) >= Math.abs(dir.y)) {
+        this.player.setFlipX(dir.x < 0);
+        playAnimSafe(this.player, 'art_shinobi_idle_right');
+      } else {
+        this.player.setFlipX(false);
+        playAnimSafe(this.player, dir.y < 0 ? 'art_shinobi_idle_up' : 'art_shinobi_idle_down');
+      }
     }
 
     this.player.setVelocity(mx * this.stats.moveSpeed, my * this.stats.moveSpeed);
@@ -941,7 +1010,15 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    // Smoke-bomb puff at departure point
+    // Smoke-bomb puff at departure point (Gemini VFX with procedural fallback)
+    if (
+      spawnArtVfx(this, 'art_vfx_smoke_puff', 'art_vfx_smoke_puff_play', startX, startY, {
+        scale: 1.35,
+        depth: 15,
+      })
+    ) {
+      return;
+    }
     for (let i = 0; i < 7; i++) {
       const puff = this.add
         .image(
@@ -1106,7 +1183,8 @@ export class GameScene extends Phaser.Scene {
 
     const sx = Phaser.Math.Clamp(dropX, 60, WORLD_SIZE - 60);
     const sy = Phaser.Math.Clamp(dropY, 60, WORLD_SIZE - 60);
-    const scroll = this.pickups.create(sx, sy, 'pickup_sealed_scroll') as PickupEntity;
+    const scrollKey = resolveTextureKey(this, PICKUP_ART_MAP.sealed_scroll.art, 'pickup_sealed_scroll');
+    const scroll = this.pickups.create(sx, sy, scrollKey) as PickupEntity;
     scroll.setDepth(8);
     scroll.kind = 'sealed_scroll';
     scroll.value = 1;
@@ -1215,7 +1293,9 @@ export class GameScene extends Phaser.Scene {
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 40, WORLD_SIZE - 40);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * spawnDist, 40, WORLD_SIZE - 40);
 
-    const enemy = this.enemies.create(x, y, archetype.textureKey) as EnemyEntity;
+    const artSpec = ENEMY_ART_MAP[archetype.id];
+    const texKey = artSpec ? resolveTextureKey(this, artSpec.texture, archetype.textureKey) : archetype.textureKey;
+    const enemy = this.enemies.create(x, y, texKey) as EnemyEntity;
     enemy.setDepth(archetype.isBoss ? 9 : 7);
     enemy.setData('uid', this.nextEnemyUid++);
     enemy.archetype = archetype;
@@ -1229,11 +1309,21 @@ export class GameScene extends Phaser.Scene {
     enemy.nextPoisonTickMs = 0;
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
-    enemy.setCircle(
-      archetype.radius,
-      enemy.width / 2 - archetype.radius,
-      enemy.height / 2 - archetype.radius
-    );
+    if (artSpec && texKey === artSpec.texture) {
+      enemy.setOrigin(artSpec.originX, artSpec.originY);
+      playAnimSafe(enemy, artSpec.anim);
+      enemy.setCircle(
+        archetype.radius,
+        enemy.width / 2 - archetype.radius,
+        Math.max(0, Math.round(enemy.height * artSpec.originY) - archetype.radius * 1.4)
+      );
+    } else {
+      enemy.setCircle(
+        archetype.radius,
+        enemy.width / 2 - archetype.radius,
+        enemy.height / 2 - archetype.radius
+      );
+    }
     return enemy;
   }
 
@@ -1891,9 +1981,10 @@ export class GameScene extends Phaser.Scene {
 
     if (ult.element === null && !ult.isFused) {
       // Tempestade de Kunais: espiral de 60 kunais
+      const kunaiKey = resolveTextureKey(this, 'art_kunai', 'proj_kunai');
       for (let i = 0; i < 60; i++) {
         const angle = (i / 60) * Math.PI * 6;
-        const proj = this.projectiles.create(this.player.x, this.player.y, 'proj_kunai') as ProjectileEntity;
+        const proj = this.projectiles.create(this.player.x, this.player.y, kunaiKey) as ProjectileEntity;
         proj.setDepth(12);
         proj.setRotation(angle);
         proj.kind = 'kunai';
@@ -1965,7 +2056,16 @@ export class GameScene extends Phaser.Scene {
   private updateSummonToad(lvl: number, cdMult: number): void {
     const isSage = lvl >= 10;
     if (!this.toadSprite) {
-      this.toadSprite = this.add.image(this.player.x + 42, this.player.y + 24, 'summon_toad').setDepth(10);
+      const toadKey = resolveTextureKey(this, 'art_summon_toad', 'summon_toad');
+      this.toadSprite = this.add.sprite(this.player.x + 42, this.player.y + 24, toadKey).setDepth(10);
+      if (toadKey === 'art_summon_toad') {
+        this.toadSprite.setOrigin(0.5, 56 / 64);
+        playAnimSafe(this.toadSprite, 'art_summon_toad_hop');
+      }
+      spawnArtVfx(this, 'art_vfx_summon_circle', 'art_vfx_summon_circle_play', this.player.x + 42, this.player.y + 24, {
+        scale: 1.2,
+        depth: 9,
+      });
     }
     this.toadSprite.setScale(isSage ? 1.35 : 0.95 + lvl * 0.03);
     if (isSage) this.toadSprite.setTint(0xfde047);
@@ -2126,13 +2226,15 @@ export class GameScene extends Phaser.Scene {
 
   private updateShadowClones(lvl: number, cdMult: number): void {
     const desiredCount = lvl >= 10 ? 4 : lvl >= 7 ? 3 : lvl >= 4 ? 2 : 1;
+    const cloneKey = resolveTextureKey(this, 'art_shinobi', 'player_shinobi');
     while (this.cloneSprites.length < desiredCount) {
       const clone = this.add
-        .image(this.player.x, this.player.y, 'player_shinobi')
+        .image(this.player.x, this.player.y, cloneKey)
         .setAlpha(0.62)
         .setTint(0x93c5fd)
         .setScale(0.84)
         .setDepth(9);
+      if (cloneKey === 'art_shinobi') clone.setOrigin(24 / 48, 44 / 48);
       this.cloneSprites.push(clone);
     }
 
@@ -2158,7 +2260,8 @@ export class GameScene extends Phaser.Scene {
       const angle = target
         ? Phaser.Math.Angle.Between(clone.x, clone.y, target.x, target.y)
         : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
-      const proj = this.projectiles.create(clone.x, clone.y, 'proj_kunai') as ProjectileEntity;
+      const kunaiKey = resolveTextureKey(this, 'art_kunai', 'proj_kunai');
+      const proj = this.projectiles.create(clone.x, clone.y, kunaiKey) as ProjectileEntity;
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.setTint(0x93c5fd);
@@ -2206,10 +2309,11 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
       const angle = baseAngle + offset;
+      const kunaiKey = resolveTextureKey(this, 'art_kunai', 'proj_kunai');
       const proj = this.projectiles.create(
         this.player.x,
         this.player.y,
-        'proj_kunai'
+        kunaiKey
       ) as ProjectileEntity;
       proj.setDepth(12);
       proj.setRotation(angle);
@@ -2230,6 +2334,10 @@ export class GameScene extends Phaser.Scene {
     const damage = Math.round(24 + (lvl - 1) * 11);
     const knockback = 250 + (lvl - 1) * 45;
 
+    spawnArtVfx(this, 'art_vfx_slash', 'art_vfx_slash_play', this.player.x, this.player.y, {
+      scale: Math.max(1.2, radius / 48),
+      depth: 12,
+    });
     const ring = this.add
       .circle(this.player.x, this.player.y, 18, 0x22c55e, 0.24)
       .setStrokeStyle(4, 0x4ade80, 0.95)
@@ -2266,11 +2374,16 @@ export class GameScene extends Phaser.Scene {
     if (!target) return;
 
     const angle = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
+    const fbKey = resolveTextureKey(this, 'art_vfx_fireball', 'proj_fireball');
     const proj = this.projectiles.create(
       this.player.x,
       this.player.y,
-      'proj_fireball'
+      fbKey
     ) as ProjectileEntity;
+    if (fbKey === 'art_vfx_fireball') {
+      proj.setRotation(angle);
+      playAnimSafe(proj, 'art_vfx_fireball_play');
+    }
     proj.setDepth(12);
     proj.setScale(1 + (lvl - 1) * 0.08);
     proj.kind = 'fireball';
@@ -2296,11 +2409,13 @@ export class GameScene extends Phaser.Scene {
 
     for (let i = 0; i < count; i++) {
       const angle = baseAngle + (i - (count - 1) / 2) * 0.28;
+      const wwKey = resolveTextureKey(this, 'art_vfx_water_wave', 'proj_water_wave');
       const proj = this.projectiles.create(
         this.player.x,
         this.player.y,
-        'proj_water_wave'
+        wwKey
       ) as ProjectileEntity;
+      if (wwKey === 'art_vfx_water_wave') playAnimSafe(proj, 'art_vfx_water_wave_play');
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.setScale(1 + (lvl - 1) * 0.06);
@@ -2338,6 +2453,10 @@ export class GameScene extends Phaser.Scene {
       const ex = target.x;
       const ey = target.y;
 
+      spawnArtVfx(this, 'art_vfx_earth_spikes', 'art_vfx_earth_spikes_play', ex, ey, {
+        scale: Math.max(1.1, radius / 45),
+        depth: 12,
+      });
       const spike = this.add
         .circle(ex, ey, 14, 0xd97706, 0.42)
         .setStrokeStyle(3.5, 0xfde68a, 0.95)
@@ -2378,11 +2497,13 @@ export class GameScene extends Phaser.Scene {
 
     for (let i = 0; i < count; i++) {
       const angle = baseAngle + (i - (count - 1) / 2) * 0.16;
+      const wbKey = resolveTextureKey(this, 'art_vfx_wind', 'proj_wind_blade');
       const proj = this.projectiles.create(
         this.player.x,
         this.player.y,
-        'proj_wind_blade'
+        wbKey
       ) as ProjectileEntity;
+      if (wbKey === 'art_vfx_wind') playAnimSafe(proj, 'art_vfx_wind_play');
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.kind = 'wind_blade';
@@ -2525,6 +2646,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private detonateFireball(x: number, y: number, radius: number, damage: number): void {
+    spawnArtVfx(this, 'art_vfx_explosion', 'art_vfx_explosion_play', x, y, {
+      scale: Math.max(1.2, radius / 42),
+      depth: 16,
+    });
     const blast = this.add
       .circle(x, y, 14, 0xf97316, 0.45)
       .setStrokeStyle(3, 0xfef08a, 0.95)
@@ -2661,14 +2786,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnXpOrb(x: number, y: number, value: number, large: boolean): void {
-    const orb = this.pickups.create(x, y, large ? 'xp_large' : 'xp_small') as PickupEntity;
+    const xpKey = resolveTextureKey(this, PICKUP_ART_MAP.xp.art, large ? 'xp_large' : 'xp_small');
+    const orb = this.pickups.create(x, y, xpKey) as PickupEntity;
+    if (xpKey === PICKUP_ART_MAP.xp.art) {
+      orb.setScale(large ? 0.88 : 0.62);
+    }
     orb.setDepth(6);
     orb.kind = 'xp';
     orb.value = value;
   }
 
   private spawnHealPickup(x: number, y: number): void {
-    const item = this.pickups.create(x, y, 'pickup_onigiri') as PickupEntity;
+    const healKey = resolveTextureKey(this, PICKUP_ART_MAP.heal.art, 'pickup_onigiri');
+    const item = this.pickups.create(x, y, healKey) as PickupEntity;
+    if (healKey === PICKUP_ART_MAP.heal.art) {
+      item.setScale(0.85);
+    }
     item.setDepth(6);
     item.kind = 'heal';
     item.value = 25;
@@ -3029,6 +3162,22 @@ export class GameScene extends Phaser.Scene {
     const h = this.scale.height;
 
     const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x090d14, 0.84);
+    const extras: Array<
+      Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth
+    > = [];
+    if (this.textures.exists('art_hud_ribbon_banner')) {
+      extras.push(
+        this.add
+          .image(w / 2, h / 2 - 125, 'art_hud_ribbon_banner')
+          .setDisplaySize(Math.min(440, w - 36), 86)
+          .setAlpha(0.92)
+      );
+    }
+    if (this.textures.exists('art_shinobi')) {
+      const heroPreview = this.add.sprite(w / 2, h / 2 - 186, 'art_shinobi').setScale(1.4);
+      playAnimSafe(heroPreview, 'art_shinobi_idle_down');
+      extras.push(heroPreview);
+    }
     const title = this.add
       .text(w / 2, h / 2 - 125, 'SHINOBI SURVIVORS', {
         fontSize: Math.min(44, Math.max(26, w * 0.06)) + 'px',
@@ -3094,7 +3243,7 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.registerOverlay([backdrop, title, subtitle, controls, btnBg, btnText, recordText]);
+    this.registerOverlay([backdrop, ...extras, title, subtitle, controls, btnBg, btnText, recordText]);
   }
 
   private showElementChoiceOverlay(options: ElementDefinition[]): void {
@@ -3147,7 +3296,26 @@ export class GameScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       const pad = compact ? 8 : 12;
+      const iconSize = compact ? 24 : 34;
+      const hasIcons = this.textures.exists('art_jutsu_icons');
       const contentW = Math.max(80, cardW - pad * 2);
+      const headerW = hasIcons ? Math.max(60, contentW - iconSize - 6) : contentW;
+      const cardObjs: Array<
+        Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.ScrollFactor &
+          Phaser.GameObjects.Components.Depth
+      > = [card];
+      if (hasIcons) {
+        const icon = this.add
+          .image(
+            cx + cardW / 2 - pad - iconSize / 2,
+            cy - cardH / 2 + pad + iconSize / 2,
+            'art_jutsu_icons',
+            getElementIconFrame(el.id)
+          )
+          .setDisplaySize(iconSize, iconSize);
+        cardObjs.push(icon);
+      }
       const badge = this.add.text(
         cx - cardW / 2 + pad,
         cy - cardH / 2 + (compact ? 6 : 10),
@@ -3156,13 +3324,13 @@ export class GameScene extends Phaser.Scene {
           fontSize: compact ? '10px' : '11px',
           fontStyle: 'bold',
           color: el.hex,
-          wordWrap: { width: contentW, useAdvancedWrap: true },
+          wordWrap: { width: headerW, useAdvancedWrap: true },
         }
       );
 
       const desc = this.add.text(
         cx - cardW / 2 + pad,
-        badge.y + badge.height + (compact ? 3 : 7),
+        Math.max(badge.y + badge.height, hasIcons ? cy - cardH / 2 + pad + iconSize : 0) + (compact ? 3 : 7),
         el.passiveDescription,
         {
           fontSize: compact ? '10px' : '12px',
@@ -3176,7 +3344,7 @@ export class GameScene extends Phaser.Scene {
       card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.97));
       card.on('pointerdown', () => this.selectElement(el));
 
-      this.registerOverlay([card, badge, desc]);
+      this.registerOverlay([...cardObjs, badge, desc]);
     });
   }
 
@@ -3224,7 +3392,26 @@ export class GameScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       const pad = compact ? 10 : 14;
+      const iconSize = compact ? 24 : 34;
+      const hasIcons = this.textures.exists('art_jutsu_icons');
       const contentW = Math.max(80, cardW - pad * 2);
+      const headerW = hasIcons ? Math.max(60, contentW - iconSize - 6) : contentW;
+      const cardObjs: Array<
+        Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.ScrollFactor &
+          Phaser.GameObjects.Components.Depth
+      > = [card];
+      if (hasIcons) {
+        const icon = this.add
+          .image(
+            cx + cardW / 2 - pad - iconSize / 2,
+            cy - cardH / 2 + pad + iconSize / 2,
+            'art_jutsu_icons',
+            getSkillIconFrame(opt.id)
+          )
+          .setDisplaySize(iconSize, iconSize);
+        cardObjs.push(icon);
+      }
       const badge = this.add.text(
         cx - cardW / 2 + pad,
         cy - cardH / 2 + (compact ? 7 : 11),
@@ -3233,6 +3420,7 @@ export class GameScene extends Phaser.Scene {
           fontSize: compact ? '10px' : '11px',
           fontStyle: 'bold',
           color: '#' + opt.accentColor.toString(16).padStart(6, '0'),
+          wordWrap: { width: headerW, useAdvancedWrap: true },
         }
       );
 
@@ -3244,13 +3432,13 @@ export class GameScene extends Phaser.Scene {
           fontSize: compact ? '13px' : '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
-          wordWrap: { width: contentW, useAdvancedWrap: true },
+          wordWrap: { width: headerW, useAdvancedWrap: true },
         }
       );
 
       const desc = this.add.text(
         cx - cardW / 2 + pad,
-        name.y + name.height + (compact ? 4 : 8),
+        Math.max(name.y + name.height, hasIcons ? cy - cardH / 2 + pad + iconSize : 0) + (compact ? 4 : 8),
         opt.description,
         {
           fontSize: compact ? '10px' : '12px',
@@ -3264,7 +3452,7 @@ export class GameScene extends Phaser.Scene {
       card.on('pointerout', () => card.setFillStyle(0x161224, 0.98));
       card.on('pointerdown', () => this.selectSpecialCard(opt));
 
-      this.registerOverlay([card, badge, name, desc]);
+      this.registerOverlay([...cardObjs, badge, name, desc]);
     });
 
     // Refuse button (+30 HP)
@@ -3330,12 +3518,32 @@ export class GameScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       const pad = compact ? 10 : 14;
+      const iconSize = compact ? 24 : 34;
+      const hasIcons = this.textures.exists('art_jutsu_icons');
       const contentW = Math.max(80, cardW - pad * 2);
+      const headerW = hasIcons ? Math.max(60, contentW - iconSize - 6) : contentW;
+      const cardObjs: Array<
+        Phaser.GameObjects.GameObject &
+          Phaser.GameObjects.Components.ScrollFactor &
+          Phaser.GameObjects.Components.Depth
+      > = [card];
+      if (hasIcons) {
+        const icon = this.add
+          .image(
+            cx + cardW / 2 - pad - iconSize / 2,
+            cy - cardH / 2 + pad + iconSize / 2,
+            'art_jutsu_icons',
+            getSkillIconFrame(opt.id)
+          )
+          .setDisplaySize(iconSize, iconSize);
+        cardObjs.push(icon);
+      }
       const badge = this.add
         .text(cx - cardW / 2 + pad, cy - cardH / 2 + (compact ? 8 : 12), `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
           fontSize: compact ? '10px' : '11px',
           fontStyle: 'bold',
           color: '#' + opt.accentColor.toString(16).padStart(6, '0'),
+          wordWrap: { width: headerW, useAdvancedWrap: true },
         });
 
       const name = this.add.text(
@@ -3346,13 +3554,13 @@ export class GameScene extends Phaser.Scene {
           fontSize: compact ? '13px' : '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
-          wordWrap: { width: contentW, useAdvancedWrap: true },
+          wordWrap: { width: headerW, useAdvancedWrap: true },
         }
       );
 
       const desc = this.add.text(
         cx - cardW / 2 + pad,
-        name.y + name.height + (compact ? 4 : 8),
+        Math.max(name.y + name.height, hasIcons ? cy - cardH / 2 + pad + iconSize : 0) + (compact ? 4 : 8),
         opt.description,
         {
           fontSize: compact ? '11px' : '13px',
@@ -3366,7 +3574,7 @@ export class GameScene extends Phaser.Scene {
       card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.96));
       card.on('pointerdown', () => this.selectUpgrade(opt));
 
-      this.registerOverlay([card, badge, name, desc]);
+      this.registerOverlay([...cardObjs, badge, name, desc]);
     });
   }
 
