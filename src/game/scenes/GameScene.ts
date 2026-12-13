@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import {
   ELEMENT_BY_ID,
   ENEMY_ARCHETYPES,
+  FUSION_SKILL_IDS,
   PLAYER_BASE,
   RANK_BY_ID,
+  SKILL_BY_ID,
   WORLD_SIZE,
 } from '../config';
 import {
@@ -19,12 +21,21 @@ import type {
   DynamicEventId,
   ElementDefinition,
   EnemyArchetype,
+  FusionSkillId,
   PlayerStats,
   RunConditionState,
   SaveData,
   SkillLevels,
   UpgradeOption,
 } from '../types';
+import {
+  ULTIMATE_MAX_CHARGE,
+  addUltimateCharge,
+  addUltimateChargeFromDamage,
+  addUltimateChargeFromKill,
+  getFusionSynergyMultiplier,
+  getUltimateDefinition,
+} from '../ultimate';
 import {
   addXp,
   applyUpgrade,
@@ -72,14 +83,31 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
 }
 
 interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
-  kind: 'kunai' | 'fireball' | 'water_wave' | 'wind_blade';
+  kind: 'kunai' | 'fireball' | 'water_wave' | 'wind_blade' | 'ice_shard' | 'scorch_orb' | 'plasma_bolt';
   damage: number;
   pierceLeft: number;
   explosionRadius: number;
   knockback: number;
   slowMs: number;
+  freezeMs?: number;
+  fromUltimate?: boolean;
   expiresAt: number;
   hitIds: Set<number>;
+}
+
+interface GroundZone {
+  visual: Phaser.GameObjects.Arc;
+  x: number;
+  y: number;
+  radius: number;
+  damage: number;
+  color: number;
+  slowMs: number;
+  stunMs?: number;
+  fromUltimate?: boolean;
+  expiresAtMs: number;
+  nextTickMs: number;
+  followPlayer?: boolean;
 }
 
 interface PickupEntity extends Phaser.Physics.Arcade.Sprite {
@@ -114,10 +142,13 @@ export class GameScene extends Phaser.Scene {
     THREE: Phaser.Input.Keyboard.Key;
     FOUR: Phaser.Input.Keyboard.Key;
     FIVE: Phaser.Input.Keyboard.Key;
+    Q: Phaser.Input.Keyboard.Key;
     R: Phaser.Input.Keyboard.Key;
     L: Phaser.Input.Keyboard.Key;
     E: Phaser.Input.Keyboard.Key;
     I: Phaser.Input.Keyboard.Key;
+    U: Phaser.Input.Keyboard.Key;
+    F: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -146,6 +177,12 @@ export class GameScene extends Phaser.Scene {
   private nextSerpentTickMs = 700;
   private nextAstralPulseMs = 2800;
   private nextReaperSealMs = 4200;
+  private nextFusionMs: Record<FusionSkillId, number> = Object.fromEntries(
+    FUSION_SKILL_IDS.map((id) => [id, 1400])
+  ) as Record<FusionSkillId, number>;
+  private groundZones: GroundZone[] = [];
+  private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
+  private isFiringUltimate = false;
   private cloneSprites: Phaser.GameObjects.Image[] = [];
   private toadSprite: Phaser.GameObjects.Image | null = null;
   private serpentSprite: Phaser.GameObjects.Image | null = null;
@@ -204,6 +241,8 @@ export class GameScene extends Phaser.Scene {
   private skillsHudText!: Phaser.GameObjects.Text;
   private dodgeBtnBg!: Phaser.GameObjects.Arc;
   private dodgeBtnLabel!: Phaser.GameObjects.Text;
+  private ultimateBtnBg!: Phaser.GameObjects.Arc;
+  private ultimateBtnLabel!: Phaser.GameObjects.Text;
 
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
@@ -309,10 +348,13 @@ export class GameScene extends Phaser.Scene {
       THREE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
       FOUR: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
       FIVE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
+      Q: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
       R: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R),
       L: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.L),
       E: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E),
       I: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.I),
+      U: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.U),
+      F: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.F),
     };
 
     this.setupVirtualJoystick();
@@ -472,6 +514,26 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(102);
 
+    this.ultimateBtnBg = this.add
+      .circle(0, 0, 34, 0x1e293b, 0.88)
+      .setStrokeStyle(3, 0x64748b)
+      .setScrollFactor(0)
+      .setDepth(101)
+      .setInteractive({ useHandCursor: true });
+    this.ultimateBtnBg.on('pointerdown', () => {
+      if (this.phase === 'playing') this.tryUltimate();
+    });
+    this.ultimateBtnLabel = this.add
+      .text(0, 0, 'ULT\n0%', {
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#94a3b8',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(102);
+
     this.eventHudText = this.add
       .text(0, 50, '', {
         fontSize: '12px',
@@ -494,7 +556,7 @@ export class GameScene extends Phaser.Scene {
       .setVisible(false);
 
     this.debugHudText = this.add
-      .text(16, 0, '[DEBUG] L=+Nv  E=Evento  I=Invuln', {
+      .text(16, 0, '[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão', {
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fde047',
@@ -528,7 +590,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private isPointInDodgeButton(x: number, y: number): boolean {
-    return Phaser.Math.Distance.Between(x, y, this.dodgeBtnBg.x, this.dodgeBtnBg.y) <= 44;
+    const inDodge = Phaser.Math.Distance.Between(x, y, this.dodgeBtnBg.x, this.dodgeBtnBg.y) <= 44;
+    const inUlt = Phaser.Math.Distance.Between(x, y, this.ultimateBtnBg.x, this.ultimateBtnBg.y) <= 40;
+    return inDodge || inUlt;
   }
 
   private layoutUi(): void {
@@ -548,6 +612,8 @@ export class GameScene extends Phaser.Scene {
     this.killsText.setPosition(w - 16, 24);
     this.dodgeBtnBg.setPosition(w - 58, h - 62);
     this.dodgeBtnLabel.setPosition(w - 58, h - 62);
+    this.ultimateBtnBg.setPosition(w - 142, h - 62);
+    this.ultimateBtnLabel.setPosition(w - 142, h - 62);
     this.eventHudText.setPosition(w / 2, narrow ? 48 : 52);
     this.debugHudText.setPosition(16, h - 12);
 
@@ -584,6 +650,10 @@ export class GameScene extends Phaser.Scene {
     this.nextSerpentTickMs = 700;
     this.nextAstralPulseMs = 2800;
     this.nextReaperSealMs = 4200;
+    for (const id of FUSION_SKILL_IDS) {
+      this.nextFusionMs[id] = 1400;
+    }
+    this.isFiringUltimate = false;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
     this.dodgeEndAtMs = 0;
@@ -639,6 +709,11 @@ export class GameScene extends Phaser.Scene {
       if (b.active) b.destroy();
     }
     this.activeBanners = [];
+    for (const z of this.groundZones) {
+      if (z.visual.active) z.visual.destroy();
+    }
+    this.groundZones = [];
+    this.pendingMagnetBlasts = [];
   }
 
   update(_time: number, delta: number): void {
@@ -692,6 +767,10 @@ export class GameScene extends Phaser.Scene {
       this.handleDebugHotkeys();
     }
 
+    if (Phaser.Input.Keyboard.JustDown(this.keys.Q)) {
+      this.tryUltimate();
+    }
+
     this.updateRunConditions(dt);
     this.updateElementalPassives();
     this.updateMovement();
@@ -721,6 +800,23 @@ export class GameScene extends Phaser.Scene {
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
       this.debugGodMode = !this.debugGodMode;
       this.showBanner(`DEBUG INVULNERABILIDADE: ${this.debugGodMode ? 'ON' : 'OFF'}`, '#fde047');
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.U)) {
+      addUltimateCharge(this.stats, ULTIMATE_MAX_CHARGE);
+      this.showBanner('DEBUG: ULTIMATE 100% CARREGADA!', '#e879f9');
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.F)) {
+      // Boost chosen elemental jutsus to Lv.5 and ensure Jounin Lv.25 for fast Dual Fusion testing
+      if (this.stats.level < 25) {
+        const diff = 25 - this.stats.level;
+        this.stats.level = 25;
+        this.stats.rank = 'jounin';
+        this.pendingLevelUps += Math.min(diff, 2);
+      }
+      for (const el of this.stats.elements) {
+        const sig = ELEMENT_BY_ID[el].signatureSkill;
+        if (this.skills[sig] < 5) this.skills[sig] = 5;
+      }
+      this.showBanner('DEBUG: JOUNIN + ELEMENTAIS NV.5 PRONTOS!', '#e879f9');
+      this.openNextProgressionModal();
     }
   }
 
@@ -1094,8 +1190,8 @@ export class GameScene extends Phaser.Scene {
       const pad = 28;
       let ax = Phaser.Math.Clamp(screenX, pad, cam.width - pad);
       let ay = Phaser.Math.Clamp(screenY, pad + 30, cam.height - pad);
-      // Keep arrow clear of the bottom-right Dodge button
-      const dodgeClearX = this.dodgeBtnBg.x - 58;
+      // Keep arrow clear of bottom-right Dodge + Ultimate buttons
+      const dodgeClearX = this.ultimateBtnBg.x - 54;
       const dodgeClearY = this.dodgeBtnBg.y - 58;
       if (ax > dodgeClearX && ay > dodgeClearY) {
         if (ax - dodgeClearX < ay - dodgeClearY) {
@@ -1329,6 +1425,541 @@ export class GameScene extends Phaser.Scene {
       this.nextReaperSealMs = this.elapsedMs + cooldown;
       this.triggerReaperSeal(lvl);
     }
+
+    // 14. Fusões Duplas (Jounin)
+    this.updateDualFusions(cdMult);
+    this.updateGroundZones();
+    this.updatePendingMagnetBlasts();
+  }
+
+  private hitEnemiesInRadius(
+    x: number,
+    y: number,
+    radius: number,
+    damage: number,
+    color: number,
+    onHit?: (enemy: EnemyEntity) => void
+  ): void {
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active) return true;
+      const d = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
+      if (d <= radius + enemy.archetype.radius) {
+        if (onHit) onHit(enemy);
+        this.damageEnemy(enemy, damage, color, true);
+      }
+      return true;
+    });
+  }
+
+  private spawnFusionBlast(x: number, y: number, radius: number, fill: number, stroke: number): void {
+    const fx = this.add
+      .circle(x, y, 14, fill, 0.38)
+      .setStrokeStyle(3, stroke, 0.95)
+      .setDepth(13);
+    this.tweens.add({
+      targets: fx,
+      scale: radius / 14,
+      alpha: 0,
+      duration: 260,
+      onComplete: () => fx.destroy(),
+    });
+  }
+
+  private addGroundZone(zone: Omit<GroundZone, 'visual' | 'nextTickMs'>, stroke: number): void {
+    const visual = this.add
+      .circle(zone.x, zone.y, zone.radius, zone.color, 0.22)
+      .setStrokeStyle(2.5, stroke, 0.85)
+      .setDepth(3);
+    this.groundZones.push({ ...zone, visual, nextTickMs: this.elapsedMs });
+  }
+
+  private updateGroundZones(): void {
+    if (this.groundZones.length === 0) return;
+    const remaining: GroundZone[] = [];
+    for (const zone of this.groundZones) {
+      if (this.elapsedMs >= zone.expiresAtMs) {
+        if (zone.visual.active) zone.visual.destroy();
+        continue;
+      }
+      if (zone.followPlayer) {
+        zone.x = this.player.x;
+        zone.y = this.player.y;
+        zone.visual.setPosition(zone.x, zone.y);
+      }
+      if (this.elapsedMs >= zone.nextTickMs) {
+        zone.nextTickMs = this.elapsedMs + 400;
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active) return true;
+          const d = Phaser.Math.Distance.Between(zone.x, zone.y, enemy.x, enemy.y);
+          if (d <= zone.radius + enemy.archetype.radius) {
+            if (zone.slowMs > 0) {
+              enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + zone.slowMs);
+            }
+            if (zone.stunMs && zone.stunMs > 0 && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+              enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + zone.stunMs);
+            }
+            this.damageEnemy(enemy, zone.damage, zone.color, false, !zone.fromUltimate, !zone.fromUltimate);
+          }
+          return true;
+        });
+      }
+      remaining.push(zone);
+    }
+    this.groundZones = remaining;
+  }
+
+  private updatePendingMagnetBlasts(): void {
+    if (this.pendingMagnetBlasts.length === 0) return;
+    const remaining: typeof this.pendingMagnetBlasts = [];
+    for (const blast of this.pendingMagnetBlasts) {
+      if (this.elapsedMs >= blast.detonateAtMs) {
+        this.spawnFusionBlast(blast.x, blast.y, blast.radius, 0x57534e, 0xe7e5e4);
+        this.hitEnemiesInRadius(blast.x, blast.y, blast.radius, blast.damage, 0xd6d3d1);
+      } else {
+        remaining.push(blast);
+      }
+    }
+    this.pendingMagnetBlasts = remaining;
+  }
+
+  private findDensestEnemy(range: number): EnemyEntity | null {
+    let best: EnemyEntity | null = null;
+    let bestCount = -1;
+    const candidates: EnemyEntity[] = [];
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active || enemy.isEventPillar) return true;
+      if (Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y) <= range) {
+        candidates.push(enemy);
+      }
+      return true;
+    });
+    for (const c of candidates.slice(0, 40)) {
+      let count = 0;
+      for (const o of candidates) {
+        if (Phaser.Math.Distance.Between(c.x, c.y, o.x, o.y) <= 110) count += 1;
+      }
+      if (count > bestCount) {
+        bestCount = count;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  private fireFusionProjectile(
+    kind: 'ice_shard' | 'scorch_orb' | 'plasma_bolt',
+    texture: string,
+    angle: number,
+    speed: number,
+    damage: number,
+    pierce: number,
+    lifeMs: number,
+    extra: { slowMs?: number; freezeMs?: number; explosionRadius?: number } = {}
+  ): void {
+    const proj = this.projectiles.create(this.player.x, this.player.y, texture) as ProjectileEntity;
+    proj.setDepth(12);
+    proj.setRotation(angle);
+    proj.kind = kind;
+    proj.damage = damage;
+    proj.pierceLeft = pierce;
+    proj.explosionRadius = extra.explosionRadius ?? 0;
+    proj.knockback = 0;
+    proj.slowMs = extra.slowMs ?? 0;
+    proj.freezeMs = extra.freezeMs ?? 0;
+    proj.expiresAt = this.elapsedMs + Math.round(lifeMs * this.getRangeMult());
+    proj.hitIds = new Set();
+    proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+  }
+
+  private updateDualFusions(cdMult: number): void {
+    for (const id of FUSION_SKILL_IDS) {
+      const lvl = this.skills[id];
+      if (lvl <= 0 || this.elapsedMs < this.nextFusionMs[id]) continue;
+      const isFinal = lvl >= 10;
+      const synergy = getFusionSynergyMultiplier(id, this.skills);
+      const baseCd = this.getFusionBaseCooldown(id);
+      const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
+      this.nextFusionMs[id] = this.elapsedMs + cooldown;
+      const dmg = Math.round(this.getFusionBaseDamage(id) * (1 + (lvl - 1) * 0.16) * synergy);
+      this.castFusion(id, lvl, isFinal, dmg);
+    }
+  }
+
+  private getFusionBaseCooldown(id: FusionSkillId): number {
+    switch (id) {
+      case 'fusion_steam':
+        return 4200;
+      case 'fusion_lava':
+        return 3200;
+      case 'fusion_magnetism':
+        return 3600;
+      case 'fusion_electric_typhoon':
+        return 3400;
+      case 'fusion_plasma':
+        return 1900;
+      case 'fusion_ice':
+        return 1500;
+      default:
+        return 2400;
+    }
+  }
+
+  private getFusionBaseDamage(id: FusionSkillId): number {
+    switch (id) {
+      case 'fusion_steam':
+      case 'fusion_lava':
+        return 14;
+      case 'fusion_plasma':
+        return 62;
+      case 'fusion_blast':
+        return 48;
+      case 'fusion_ice':
+        return 30;
+      default:
+        return 40;
+    }
+  }
+
+  private castFusion(id: FusionSkillId, lvl: number, isFinal: boolean, dmg: number): void {
+    const range = Math.round(560 * this.getRangeMult());
+    const nearest = this.findNearestEnemy(range);
+    const aim = nearest
+      ? Phaser.Math.Angle.Between(this.player.x, this.player.y, nearest.x, nearest.y)
+      : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
+
+    switch (id) {
+      case 'fusion_wood': {
+        const target = this.findDensestEnemy(range) ?? nearest;
+        if (!target) return;
+        const tx = target.x;
+        const ty = target.y;
+        const radius = (isFinal ? 150 : 90) + lvl * 6;
+        this.spawnFusionBlast(tx, ty, radius, 0x15803d, 0x86efac);
+        this.hitEnemiesInRadius(tx, ty, radius, dmg, 0x4ade80, (enemy) => {
+          if (!enemy.archetype.isBoss && !enemy.isEventPillar) {
+            enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + (isFinal ? 1600 : 1000));
+          }
+        });
+        if (isFinal) {
+          this.addGroundZone(
+            {
+              x: tx,
+              y: ty,
+              radius,
+              damage: Math.round(dmg * 0.35),
+              color: 0x15803d,
+              slowMs: 800,
+              stunMs: 900,
+              expiresAtMs: this.elapsedMs + 3000,
+            },
+            0x86efac
+          );
+        }
+        break;
+      }
+      case 'fusion_ice': {
+        const count = isFinal ? 7 : Math.min(5, 2 + Math.floor(lvl / 3));
+        for (let i = 0; i < count; i++) {
+          const angle = aim + (i - (count - 1) / 2) * 0.14;
+          this.fireFusionProjectile('ice_shard', 'proj_ice_shard', angle, 620, dmg, 3 + Math.floor(lvl / 3), 1300, {
+            slowMs: 1600,
+            freezeMs: isFinal ? 1000 : 0,
+          });
+        }
+        break;
+      }
+      case 'fusion_storm': {
+        const strikes = isFinal ? 8 : 3 + Math.floor(lvl / 2);
+        const candidates: EnemyEntity[] = [];
+        this.enemies.children.each((obj) => {
+          const e = obj as EnemyEntity;
+          if (e.active && Phaser.Math.Distance.Between(this.player.x, this.player.y, e.x, e.y) <= range) {
+            candidates.push(e);
+          }
+          return true;
+        });
+        for (let s = 0; s < strikes && candidates.length > 0; s++) {
+          const idx = Math.floor(this.rng() * candidates.length);
+          const t = candidates.splice(idx, 1)[0];
+          const tx = t.x;
+          const ty = t.y;
+          const bolt = this.add.graphics().setDepth(16);
+          bolt.lineStyle(3, 0x7dd3fc, 1);
+          bolt.lineBetween(tx + Phaser.Math.Between(-14, 14), ty - 220, tx, ty);
+          this.tweens.add({ targets: bolt, alpha: 0, duration: 220, onComplete: () => bolt.destroy() });
+          this.hitEnemiesInRadius(tx, ty, 58, dmg, 0x38bdf8, (enemy) => {
+            enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 900);
+          });
+        }
+        break;
+      }
+      case 'fusion_steam': {
+        this.addGroundZone(
+          {
+            x: this.player.x,
+            y: this.player.y,
+            radius: (isFinal ? 190 : 120) + lvl * 6,
+            damage: dmg,
+            color: 0xe2e8f0,
+            slowMs: 600,
+            expiresAtMs: this.elapsedMs + (isFinal ? 4000 : 3000),
+            followPlayer: true,
+          },
+          0xf8fafc
+        );
+        break;
+      }
+      case 'fusion_lava': {
+        const pools = isFinal ? 4 : 1 + Math.floor(lvl / 4);
+        for (let p = 0; p < pools; p++) {
+          const target = p === 0 ? this.findDensestEnemy(range) ?? nearest : nearest;
+          const ox = target ? target.x : this.player.x;
+          const oy = target ? target.y : this.player.y;
+          this.addGroundZone(
+            {
+              x: ox + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140)),
+              y: oy + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140)),
+              radius: 70 + lvl * 4,
+              damage: dmg + 4,
+              color: 0xea580c,
+              slowMs: 0,
+              expiresAtMs: this.elapsedMs + 3200,
+            },
+            0xfb923c
+          );
+        }
+        break;
+      }
+      case 'fusion_scorch': {
+        const count = isFinal ? 4 : 1 + Math.floor(lvl / 4);
+        for (let i = 0; i < count; i++) {
+          const angle = aim + (i - (count - 1) / 2) * 0.35;
+          this.fireFusionProjectile('scorch_orb', 'proj_scorch_orb', angle, 380, dmg, 1, 1700, {
+            explosionRadius: (isFinal ? 120 : 84) + lvl * 4,
+          });
+        }
+        break;
+      }
+      case 'fusion_plasma': {
+        const count = isFinal ? 3 : 1;
+        for (let i = 0; i < count; i++) {
+          const angle = aim + (i - (count - 1) / 2) * 0.12;
+          this.fireFusionProjectile('plasma_bolt', 'proj_plasma_bolt', angle, 900, dmg, 99, 1200);
+        }
+        break;
+      }
+      case 'fusion_magnetism': {
+        const target = this.findDensestEnemy(range) ?? nearest;
+        if (!target) return;
+        const vx = target.x;
+        const vy = target.y;
+        const pullR = (isFinal ? 320 : 190) + lvl * 8;
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active || enemy.archetype.isBoss || enemy.isEventPillar) return true;
+          const d = Phaser.Math.Distance.Between(vx, vy, enemy.x, enemy.y);
+          if (d <= pullR && d > 8) {
+            const a = Phaser.Math.Angle.Between(enemy.x, enemy.y, vx, vy);
+            enemy.setVelocity(Math.cos(a) * 320, Math.sin(a) * 320);
+            enemy.knockbackUntil = Math.max(enemy.knockbackUntil, this.elapsedMs + 260);
+          }
+          return true;
+        });
+        const vortex = this.add
+          .circle(vx, vy, pullR, 0x78716c, 0.12)
+          .setStrokeStyle(3, 0xd6d3d1, 0.8)
+          .setDepth(4);
+        this.tweens.add({
+          targets: vortex,
+          scale: 0.15,
+          duration: 380,
+          onComplete: () => vortex.destroy(),
+        });
+        this.pendingMagnetBlasts.push({
+          x: vx,
+          y: vy,
+          radius: (isFinal ? 150 : 100) + lvl * 5,
+          damage: dmg,
+          detonateAtMs: this.elapsedMs + 380,
+        });
+        break;
+      }
+      case 'fusion_blast': {
+        const radius = (isFinal ? 230 : 160) + lvl * 6;
+        this.spawnFusionBlast(this.player.x, this.player.y, radius, 0xa16207, 0xfde047);
+        const chainQueue: { x: number; y: number }[] = [];
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active) return true;
+          const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+          if (d <= radius + enemy.archetype.radius) {
+            const ex = enemy.x;
+            const ey = enemy.y;
+            this.damageEnemy(enemy, dmg, 0xfacc15, true);
+            if (!enemy.active) chainQueue.push({ x: ex, y: ey });
+          }
+          return true;
+        });
+        const maxChains = isFinal ? 12 : 2;
+        let chainCount = 0;
+        while (chainQueue.length > 0 && chainCount < maxChains) {
+          const pos = chainQueue.shift()!;
+          chainCount += 1;
+          this.spawnFusionBlast(pos.x, pos.y, 70, 0xca8a04, 0xfef08a);
+          const chainDmg = Math.round(dmg * 0.5);
+          this.enemies.children.each((obj) => {
+            const enemy = obj as EnemyEntity;
+            if (!enemy.active) return true;
+            const d = Phaser.Math.Distance.Between(pos.x, pos.y, enemy.x, enemy.y);
+            if (d <= 70 + enemy.archetype.radius) {
+              const ex = enemy.x;
+              const ey = enemy.y;
+              this.damageEnemy(enemy, chainDmg, 0xfde047, true);
+              if (isFinal && !enemy.active && chainCount + chainQueue.length < maxChains) {
+                chainQueue.push({ x: ex, y: ey });
+              }
+            }
+            return true;
+          });
+        }
+        break;
+      }
+      case 'fusion_electric_typhoon': {
+        const pulses = isFinal ? 5 : 3;
+        const radius = (isFinal ? 210 : 140) + lvl * 6;
+        const startX = isFinal ? this.player.x : (nearest?.x ?? this.player.x);
+        const startY = isFinal ? this.player.y : (nearest?.y ?? this.player.y);
+        this.addGroundZone(
+          {
+            x: startX,
+            y: startY,
+            radius,
+            damage: Math.round(dmg * 0.45),
+            color: 0x22d3ee,
+            slowMs: 500,
+            expiresAtMs: this.elapsedMs + pulses * 400,
+            followPlayer: isFinal,
+          },
+          0xa5f3fc
+        );
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active || enemy.archetype.isBoss || enemy.isEventPillar) return true;
+          const d = Phaser.Math.Distance.Between(startX, startY, enemy.x, enemy.y);
+          if (d <= radius && this.rng() < 0.35) {
+            enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 500);
+          }
+          return true;
+        });
+        break;
+      }
+    }
+  }
+
+  private tryUltimate(): void {
+    if (this.phase !== 'playing' || this.isFiringUltimate) return;
+    if (this.stats.ultimateCharge < ULTIMATE_MAX_CHARGE) return;
+
+    const ult = getUltimateDefinition(this.skills, this.stats);
+    this.stats.ultimateCharge = 0;
+    this.stats.ultimateDamageBuffer = 0;
+    this.isFiringUltimate = true;
+    this.invulnUntilMs = Math.max(this.invulnUntilMs, this.elapsedMs + 1000);
+
+    this.showBanner(`ULTIMATE: ${ult.name.toUpperCase()}!`, ult.hex);
+    this.cameras.main.flash(260, (ult.color >> 16) & 0xff, (ult.color >> 8) & 0xff, ult.color & 0xff);
+    this.cameras.main.shake(320, 0.012);
+
+    const baseDmg = Math.round((140 + this.stats.level * 9) * ult.damageMultiplier);
+    const cam = this.cameras.main;
+    const viewRect = new Phaser.Geom.Rectangle(cam.scrollX - 40, cam.scrollY - 40, cam.width + 80, cam.height + 80);
+
+    const wave = this.add
+      .circle(this.player.x, this.player.y, 30, ult.color, 0.3)
+      .setStrokeStyle(6, 0xffffff, 0.9)
+      .setDepth(20);
+    this.tweens.add({
+      targets: wave,
+      scale: Math.max(cam.width, cam.height) / 30,
+      alpha: 0,
+      duration: 520,
+      onComplete: () => wave.destroy(),
+    });
+
+    if (ult.element === null && !ult.isFused) {
+      // Tempestade de Kunais: espiral de 60 kunais
+      for (let i = 0; i < 60; i++) {
+        const angle = (i / 60) * Math.PI * 6;
+        const proj = this.projectiles.create(this.player.x, this.player.y, 'proj_kunai') as ProjectileEntity;
+        proj.setDepth(12);
+        proj.setRotation(angle);
+        proj.kind = 'kunai';
+        proj.damage = Math.round(baseDmg * 0.45);
+        proj.pierceLeft = 6;
+        proj.explosionRadius = 0;
+        proj.knockback = 120;
+        proj.slowMs = 0;
+        proj.fromUltimate = true;
+        proj.expiresAt = this.elapsedMs + 1400;
+        proj.hitIds = new Set();
+        const speed = 420 + (i % 6) * 40;
+        proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+      }
+    } else {
+      if (ult.element === 'vento') {
+        const slash = this.add
+          .rectangle(WORLD_SIZE / 2, this.player.y, WORLD_SIZE, 220, 0x2dd4bf, 0.35)
+          .setStrokeStyle(4, 0xccfbf1, 0.95)
+          .setDepth(20);
+        this.tweens.add({
+          targets: slash,
+          scaleY: 0.1,
+          alpha: 0,
+          duration: 420,
+          onComplete: () => slash.destroy(),
+        });
+      }
+      this.enemies.children.each((obj) => {
+        const enemy = obj as EnemyEntity;
+        if (!enemy.active) return true;
+        const inWindHorizon =
+          ult.element === 'vento' && Math.abs(enemy.y - this.player.y) <= 130 + enemy.archetype.radius;
+        if (!viewRect.contains(enemy.x, enemy.y) && !inWindHorizon) return true;
+        if (ult.element === 'terra' && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+          enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 1500);
+        } else if (ult.element === 'agua') {
+          enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 2500);
+        } else if (ult.element === 'fogo') {
+          enemy.burnUntil = this.elapsedMs + 4000;
+        }
+        this.damageEnemy(enemy, baseDmg, ult.color, true, false);
+        return true;
+      });
+      if (ult.element === 'agua') {
+        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + Math.round(this.stats.maxHp * 0.2));
+        if (this.stats.maxShield > 0) this.stats.shield = this.stats.maxShield;
+      } else if (ult.element === 'fogo') {
+        this.addGroundZone(
+          {
+            x: this.player.x,
+            y: this.player.y,
+            radius: 260,
+            damage: Math.round(baseDmg * 0.25),
+            color: 0xf97316,
+            slowMs: 0,
+            fromUltimate: true,
+            expiresAtMs: this.elapsedMs + 3000,
+            followPlayer: true,
+          },
+          0xfef08a
+        );
+      }
+    }
+
+    this.isFiringUltimate = false;
   }
 
   private updateSummonToad(lvl: number, cdMult: number): void {
@@ -1848,10 +2479,19 @@ export class GameScene extends Phaser.Scene {
     if (proj.hitIds.has(uid)) return;
     proj.hitIds.add(uid);
 
-    if (proj.kind === 'fireball') {
-      this.detonateFireball(proj.x, proj.y, proj.explosionRadius, proj.damage);
+    if (proj.kind === 'fireball' || proj.kind === 'scorch_orb') {
+      if (proj.kind === 'scorch_orb') {
+        this.spawnFusionBlast(proj.x, proj.y, proj.explosionRadius, 0xf97316, 0xfef08a);
+        this.hitEnemiesInRadius(proj.x, proj.y, proj.explosionRadius, proj.damage, 0xfb923c);
+      } else {
+        this.detonateFireball(proj.x, proj.y, proj.explosionRadius, proj.damage);
+      }
       proj.destroy();
       return;
+    }
+
+    if (proj.freezeMs && proj.freezeMs > 0 && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+      enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + proj.freezeMs);
     }
 
     if (proj.slowMs > 0) {
@@ -1868,8 +2508,16 @@ export class GameScene extends Phaser.Scene {
     }
 
     const hitColor =
-      proj.kind === 'water_wave' ? 0x38bdf8 : proj.kind === 'wind_blade' ? 0x2dd4bf : 0xf8fafc;
-    this.damageEnemy(enemy, proj.damage, hitColor, true);
+      proj.kind === 'water_wave'
+        ? 0x38bdf8
+        : proj.kind === 'wind_blade'
+          ? 0x2dd4bf
+          : proj.kind === 'ice_shard'
+            ? 0xbae6fd
+            : proj.kind === 'plasma_bolt'
+              ? 0xe879f9
+              : 0xf8fafc;
+    this.damageEnemy(enemy, proj.damage, hitColor, true, true, !proj.fromUltimate);
     proj.pierceLeft -= 1;
     if (proj.pierceLeft <= 0) {
       proj.destroy();
@@ -1905,7 +2553,8 @@ export class GameScene extends Phaser.Scene {
     amount: number,
     color: number,
     showNumber: boolean,
-    triggerElementals = true
+    triggerElementals = true,
+    grantUltimateCharge = !this.isFiringUltimate
   ): void {
     if (!enemy.active) return;
 
@@ -1917,6 +2566,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     enemy.hp -= finalAmount;
+    if (grantUltimateCharge && !this.isFiringUltimate) {
+      addUltimateChargeFromDamage(this.stats, finalAmount);
+    }
     enemy.setTintFill(0xffffff);
     enemy.hitFlashUntil = this.elapsedMs + 85;
 
@@ -1950,6 +2602,9 @@ export class GameScene extends Phaser.Scene {
       enemy.destroy();
 
       this.stats.kills += 1;
+      if (grantUltimateCharge && !this.isFiringUltimate && !wasPillar) {
+        addUltimateChargeFromKill(this.stats, arch);
+      }
       this.spawnXpOrb(ex, ey, arch.xpValue, arch.isBoss || arch.xpValue >= 24);
 
       if (arch.isBoss || this.rng() < 0.035) {
@@ -2324,6 +2979,12 @@ export class GameScene extends Phaser.Scene {
     if (this.skills.eye_crimson > 0) activeLines.push(`Carmesim Nv.${this.skills.eye_crimson}`);
     if (this.skills.eye_mist > 0) activeLines.push(`Névoa Nv.${this.skills.eye_mist}`);
     if (this.skills.eye_astral > 0) activeLines.push(`Astral Nv.${this.skills.eye_astral}`);
+    for (const fid of FUSION_SKILL_IDS) {
+      if (this.skills[fid] > 0) {
+        const shortName = SKILL_BY_ID[fid].name.replace('Fusão: ', '');
+        activeLines.push(this.skills[fid] >= 10 ? `${shortName} MAX` : `${shortName} Nv.${this.skills[fid]}`);
+      }
+    }
     this.skillsHudText.setText(activeLines.join('  •  '));
 
     if (this.activeEvent) {
@@ -2347,6 +3008,18 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.dodgeBtnBg.setFillStyle(0x1e293b, 0.75);
       this.dodgeBtnLabel.setText(`${(remainingDodge / 1000).toFixed(1)}s`);
+    }
+
+    const ultCharge = Math.floor(this.stats.ultimateCharge);
+    const ultDef = getUltimateDefinition(this.skills, this.stats);
+    if (ultCharge >= ULTIMATE_MAX_CHARGE) {
+      this.ultimateBtnBg.setFillStyle(ultDef.color, 0.92);
+      this.ultimateBtnBg.setStrokeStyle(3, 0xffffff);
+      this.ultimateBtnLabel.setColor('#ffffff').setText('ULT\n[Q]');
+    } else {
+      this.ultimateBtnBg.setFillStyle(0x1e293b, 0.82);
+      this.ultimateBtnBg.setStrokeStyle(3, ultDef.color);
+      this.ultimateBtnLabel.setColor('#cbd5e1').setText(`ULT\n${ultCharge}%`);
     }
   }
 

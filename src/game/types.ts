@@ -3,6 +3,7 @@ export type SkillSchool =
   | 'taijutsu'
   | 'genjutsu'
   | 'ninjutsu'
+  | 'fusao'
   | 'passiva'
   | 'ocular'
   | 'invocacao'
@@ -21,6 +22,18 @@ export type DynamicEventId =
 
 export type SpecialCardCategory = 'ocular' | 'invocacao' | 'especial' | 'proibido';
 
+export type FusionSkillId =
+  | 'fusion_wood'
+  | 'fusion_ice'
+  | 'fusion_storm'
+  | 'fusion_steam'
+  | 'fusion_lava'
+  | 'fusion_scorch'
+  | 'fusion_plasma'
+  | 'fusion_magnetism'
+  | 'fusion_blast'
+  | 'fusion_electric_typhoon';
+
 export type SkillId =
   | 'kunai'
   | 'taijutsu_kick'
@@ -31,6 +44,7 @@ export type SkillId =
   | 'ninjutsu_earth_spikes'
   | 'ninjutsu_lightning'
   | 'ninjutsu_wind_blade'
+  | FusionSkillId
   | 'passive_vitality'
   | 'passive_shadow_step'
   | 'passive_magnet'
@@ -102,6 +116,8 @@ export interface PlayerStats {
   xp: number;
   xpToNext: number;
   kills: number;
+  ultimateCharge: number;
+  ultimateDamageBuffer: number;
 }
 
 export interface SaveData {

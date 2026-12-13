@@ -16,6 +16,7 @@ import type {
   SkillLevels,
   UpgradeOption,
 } from './types';
+import { isDualFusionUnlocked } from './ultimate';
 
 export function createInitialSkillLevels(): SkillLevels {
   return {
@@ -28,6 +29,16 @@ export function createInitialSkillLevels(): SkillLevels {
     ninjutsu_earth_spikes: 0,
     ninjutsu_lightning: 0,
     ninjutsu_wind_blade: 0,
+    fusion_wood: 0,
+    fusion_ice: 0,
+    fusion_storm: 0,
+    fusion_steam: 0,
+    fusion_lava: 0,
+    fusion_scorch: 0,
+    fusion_plasma: 0,
+    fusion_magnetism: 0,
+    fusion_blast: 0,
+    fusion_electric_typhoon: 0,
     passive_vitality: 0,
     passive_shadow_step: 0,
     passive_magnet: 0,
@@ -59,6 +70,8 @@ export function createInitialPlayerStats(): PlayerStats {
     xp: 0,
     xpToNext: xpForLevel(1),
     kills: 0,
+    ultimateCharge: 0,
+    ultimateDamageBuffer: 0,
   };
 }
 
@@ -191,6 +204,13 @@ export function rollUpgradeOptions(
     // Special cards can only be unlocked (Lv.0 -> Lv.1) via Sealed Scrolls from Dynamic Events
     if (def.specialCategory && current === 0) return false;
     if (def.requiredElement && !stats.elements.includes(def.requiredElement)) return false;
+    if (
+      def.requiredElements &&
+      current === 0 &&
+      !isDualFusionUnlocked(def.requiredElements, skills, stats, def.minLevel ?? 25)
+    ) {
+      return false;
+    }
     if (def.consumesJutsuSlot && current === 0 && slotsFull) return false;
     return true;
   });
@@ -204,11 +224,14 @@ export function rollUpgradeOptions(
     const nextLevel = skills[def.id] + 1;
     const meta = SCHOOL_META[def.school];
     const elMeta = def.requiredElement ? ELEMENT_BY_ID[def.requiredElement] : undefined;
+    const fusionLabel = def.requiredElements
+      ? `${meta.label} • ${ELEMENT_BY_ID[def.requiredElements[0]].name}+${ELEMENT_BY_ID[def.requiredElements[1]].name}`
+      : null;
     chosen.push({
       id: def.id,
       name: def.name,
       school: def.school,
-      schoolLabel: elMeta ? `${meta.label} • ${elMeta.name}` : meta.label,
+      schoolLabel: fusionLabel ?? (elMeta ? `${meta.label} • ${elMeta.name}` : meta.label),
       accentColor: elMeta ? elMeta.color : meta.color,
       maxLevel: def.maxLevel,
       nextLevel,

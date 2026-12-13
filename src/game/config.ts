@@ -2,6 +2,7 @@ import type {
   ElementDefinition,
   ElementId,
   EnemyArchetype,
+  FusionSkillId,
   RankDefinition,
   ShinobiRankId,
   SkillId,
@@ -150,6 +151,19 @@ export function getDualFusionName(a: ElementId, b: ElementId): string | null {
   return DUAL_FUSION_NAMES[key] ?? null;
 }
 
+export const FUSION_SKILL_IDS: FusionSkillId[] = [
+  'fusion_wood',
+  'fusion_ice',
+  'fusion_storm',
+  'fusion_steam',
+  'fusion_lava',
+  'fusion_scorch',
+  'fusion_plasma',
+  'fusion_magnetism',
+  'fusion_blast',
+  'fusion_electric_typhoon',
+];
+
 export const SCHOOL_META: Record<
   SkillSchool,
   { label: string; color: number; hex: string }
@@ -158,6 +172,7 @@ export const SCHOOL_META: Record<
   taijutsu: { label: 'Taijutsu', color: 0x22c55e, hex: '#22c55e' },
   genjutsu: { label: 'Genjutsu', color: 0xa855f7, hex: '#a855f7' },
   ninjutsu: { label: 'Ninjutsu', color: 0xf97316, hex: '#f97316' },
+  fusao: { label: 'Fusão Dupla', color: 0xe879f9, hex: '#e879f9' },
   passiva: { label: 'Passiva', color: 0x38bdf8, hex: '#38bdf8' },
   ocular: { label: 'Poder Ocular', color: 0xe11d48, hex: '#e11d48' },
   invocacao: { label: 'Invocação', color: 0x10b981, hex: '#10b981' },
@@ -171,6 +186,8 @@ export interface SkillDefinition {
   maxLevel: number;
   consumesJutsuSlot: boolean;
   requiredElement?: ElementId;
+  requiredElements?: [ElementId, ElementId];
+  minLevel?: number;
   specialCategory?: SpecialCardCategory;
   describe: (nextLevel: number) => string;
 }
@@ -283,6 +300,156 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
       lvl === 1
         ? '[Vento] Dispara lâminas de ar ultrarrápidas que atravessam múltiplos alvos.'
         : `[Vento] Nível ${lvl}: mais lâminas, perfuração extra e recarga reduzida.`,
+  },
+  {
+    id: 'fusion_wood',
+    name: 'Fusão: Madeira',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['agua', 'terra'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água + Terra] Raízes prendem (1s) e troncos esmagam hordas próximas.'
+        : lvl === 10
+          ? '[Água + Terra] FLORESTA VIVA: raízes contínuas de alcance massivo (+50% Ultimate)!'
+          : `[Água + Terra] Nível ${lvl}: raízes mais amplas, +dano e prisão prolongada.`,
+  },
+  {
+    id: 'fusion_ice',
+    name: 'Fusão: Gelo',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['agua', 'vento'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água + Vento] Dispara estilhaços perfurantes com lentidão glacial.'
+        : lvl === 10
+          ? '[Água + Vento] ESPELHOS DE CRISTAL: congela inimigos por 1s (+50% Ultimate)!'
+          : `[Água + Vento] Nível ${lvl}: mais estilhaços glaciais, perfuração e dano maiores.`,
+  },
+  {
+    id: 'fusion_storm',
+    name: 'Fusão: Tempestade',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['agua', 'raio'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água + Raio] Feixes teleguiados eletrificam múltiplos inimigos em área.'
+        : lvl === 10
+          ? '[Água + Raio] DILÚVIO ELÉTRICO: tempestade contínua de raios (+50% Ultimate)!'
+          : `[Água + Raio] Nível ${lvl}: mais feixes elétricos, área maior e recarga menor.`,
+  },
+  {
+    id: 'fusion_steam',
+    name: 'Fusão: Vapor',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['agua', 'fogo'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água + Fogo] Nuvem escaldante persistente derrete inimigos ao redor.'
+        : lvl === 10
+          ? '[Água + Fogo] CALDEIRA: nuvem gigante escaldante ao redor (+50% Ultimate)!'
+          : `[Água + Fogo] Nível ${lvl}: nuvem de vapor maior, dano contínuo e lentidão maiores.`,
+  },
+  {
+    id: 'fusion_lava',
+    name: 'Fusão: Lava',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['fogo', 'terra'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo + Terra] Cria poças de magma persistentes de dano alto sob hordas.'
+        : lvl === 10
+          ? '[Fogo + Terra] RIO DE MAGMA: múltiplas poças incandescentes (+50% Ultimate)!'
+          : `[Fogo + Terra] Nível ${lvl}: poças maiores, duração estendida e +dano de magma.`,
+  },
+  {
+    id: 'fusion_scorch',
+    name: 'Fusão: Calor Abrasador',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['fogo', 'vento'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo + Vento] Esferas incandescentes disparam e explodem em hordas.'
+        : lvl === 10
+          ? '[Fogo + Vento] SÓIS GÊMEOS: explosões solares em cadeia (+50% Ultimate)!'
+          : `[Fogo + Vento] Nível ${lvl}: mais esferas solares, explosão maior e +dano.`,
+  },
+  {
+    id: 'fusion_plasma',
+    name: 'Fusão: Plasma',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['fogo', 'raio'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo + Raio] Feixe incendiário perfurante atravessa linhas inteiras.'
+        : lvl === 10
+          ? '[Fogo + Raio] CANHÃO DE PLASMA: feixes ultrarrápidos devastadores (+50% Ultimate)!'
+          : `[Fogo + Raio] Nível ${lvl}: feixe mais letal, recarga reduzida e +perfuração.`,
+  },
+  {
+    id: 'fusion_magnetism',
+    name: 'Fusão: Magnetismo',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['terra', 'vento'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Terra + Vento] Vórtice magnético puxa inimigos para um ponto e detona.'
+        : lvl === 10
+          ? '[Terra + Vento] SINGULARIDADE: puxa hordas amplas e detona (+50% Ultimate)!'
+          : `[Terra + Vento] Nível ${lvl}: vórtice maior, puxão mais forte e +dano.`,
+  },
+  {
+    id: 'fusion_blast',
+    name: 'Fusão: Explosão',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['terra', 'raio'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Terra + Raio] Ondas sísmicas com detonação em cadeia em inimigos próximos.'
+        : lvl === 10
+          ? '[Terra + Raio] REAÇÃO EM CADEIA: detonações múltiplas massivas (+50% Ultimate)!'
+          : `[Terra + Raio] Nível ${lvl}: mais detonações, raio ampliado e +dano explosivo.`,
+  },
+  {
+    id: 'fusion_electric_typhoon',
+    name: 'Fusão: Tufão Elétrico',
+    school: 'fusao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElements: ['vento', 'raio'],
+    minLevel: 25,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Vento + Raio] Tornado eletrificado varre a arena puxando e atordoando.'
+        : lvl === 10
+          ? '[Vento + Raio] OLHO DO TUFÃO: tempestade ciclônica gigante (+50% Ultimate)!'
+          : `[Vento + Raio] Nível ${lvl}: tornado maior, pulsos mais rápidos e +dano.`,
   },
   {
     id: 'passive_vitality',
@@ -455,3 +622,7 @@ export const ENEMY_ARCHETYPES: Record<EnemyArchetype['id'], EnemyArchetype> = {
     isBoss: true,
   },
 };
+
+export const SKILL_BY_ID: Record<SkillId, SkillDefinition> = Object.fromEntries(
+  SKILL_DEFINITIONS.map((s) => [s.id, s])
+) as Record<SkillId, SkillDefinition>;
