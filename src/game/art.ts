@@ -1,0 +1,157 @@
+import type Phaser from 'phaser';
+import type { ElementId, EnemyArchetype, SkillId } from './types';
+
+/**
+ * Icon frame indices in `art_jutsu_icons` (64x64 spritesheet, 0..15).
+ * Order per docs/art-direction.md §5:
+ * 0 fogo, 1 água, 2 terra, 3 raio, 4 vento, 5 taijutsu, 6 pergaminho ninjutsu,
+ * 7 genjutsu, 8 kunai, 9 shuriken, 10 sapo, 11 corvo, 12 lobo,
+ * 13 onigiri, 14 orbe de chakra, 15 baú.
+ */
+export const ELEMENT_ICON_FRAME: Record<ElementId, number> = {
+  fogo: 0,
+  agua: 1,
+  terra: 2,
+  raio: 3,
+  vento: 4,
+};
+
+export const SKILL_ICON_FRAME: Record<SkillId, number> = {
+  kunai: 8,
+  taijutsu_kick: 5,
+  genjutsu_aura: 7,
+  ninjutsu_clone: 6,
+  ninjutsu_fireball: 0,
+  ninjutsu_water_wave: 1,
+  ninjutsu_earth_spikes: 2,
+  ninjutsu_lightning: 3,
+  ninjutsu_wind_blade: 4,
+  fusion_wood: 2,
+  fusion_ice: 1,
+  fusion_storm: 3,
+  fusion_steam: 1,
+  fusion_lava: 0,
+  fusion_scorch: 0,
+  fusion_plasma: 3,
+  fusion_magnetism: 2,
+  fusion_blast: 0,
+  fusion_electric_typhoon: 4,
+  passive_vitality: 13,
+  passive_shadow_step: 9,
+  passive_magnet: 14,
+  special_substitution: 6,
+  summon_toad: 10,
+  summon_serpent: 12,
+  eye_crimson: 7,
+  eye_mist: 7,
+  eye_astral: 7,
+  forbidden_eight_gates: 5,
+  forbidden_reaper_seal: 15,
+};
+
+export interface CharacterArtSpec {
+  texture: string;
+  anim: string;
+  originX: number;
+  originY: number;
+  isBoss?: boolean;
+}
+
+export const ENEMY_ART_MAP: Record<EnemyArchetype['id'], CharacterArtSpec> = {
+  bandit: {
+    texture: 'art_enemy_ronin',
+    anim: 'art_enemy_ronin_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  kunoichi: {
+    texture: 'art_enemy_kunoichi',
+    anim: 'art_enemy_kunoichi_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  samurai: {
+    texture: 'art_enemy_samurai',
+    anim: 'art_enemy_samurai_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  oni_boss: {
+    texture: 'art_boss_oni_samurai',
+    anim: 'art_boss_oni_samurai_ready',
+    originX: 0.5,
+    originY: 81 / 88,
+    isBoss: true,
+  },
+  rogue_cloak: {
+    texture: 'art_boss_genjutsu_master',
+    anim: 'art_boss_genjutsu_master_float',
+    originX: 0.5,
+    originY: 81 / 88,
+    isBoss: true,
+  },
+};
+
+export const PICKUP_ART_MAP: Record<'xp' | 'heal' | 'sealed_scroll', { art: string; fallback: string }> = {
+  xp: { art: 'art_pickup_chakra_orb', fallback: 'pickup_xp' },
+  heal: { art: 'art_pickup_onigiri', fallback: 'pickup_heal' },
+  sealed_scroll: { art: 'art_pickup_chest', fallback: 'pickup_scroll' },
+};
+
+export const VILLAGE_DECOR_PROPS = [
+  'art_prop_pine_large',
+  'art_prop_pine_small',
+  'art_prop_maple_red',
+  'art_prop_maple_orange',
+  'art_prop_stone_lantern',
+  'art_prop_lit_lantern_1',
+  'art_prop_rock_cluster',
+  'art_prop_rock_moss',
+  'art_prop_grass_tuft',
+  'art_prop_pebbles',
+  'art_prop_training_dummy_tall',
+  'art_prop_bamboo_fence',
+] as const;
+
+export function getElementIconFrame(element: ElementId): number {
+  return ELEMENT_ICON_FRAME[element];
+}
+
+export function getSkillIconFrame(skill: SkillId): number {
+  return SKILL_ICON_FRAME[skill];
+}
+
+export function resolveTextureKey(scene: Phaser.Scene, artKey: string, fallbackKey: string): string {
+  return scene.textures.exists(artKey) ? artKey : fallbackKey;
+}
+
+export function playAnimSafe(sprite: Phaser.GameObjects.Sprite, animKey: string): void {
+  if (!sprite.scene.anims.exists(animKey)) return;
+  if (sprite.anims.currentAnim?.key === animKey && sprite.anims.isPlaying) return;
+  sprite.play(animKey, true);
+}
+
+export function spawnArtVfx(
+  scene: Phaser.Scene,
+  textureKey: string,
+  animKey: string,
+  x: number,
+  y: number,
+  opts: { scale?: number; rotation?: number; depth?: number; alpha?: number; tint?: number } = {}
+): Phaser.GameObjects.Sprite | null {
+  if (!scene.textures.exists(textureKey) || !scene.anims.exists(animKey)) {
+    return null;
+  }
+  const fx = scene.add
+    .sprite(x, y, textureKey)
+    .setDepth(opts.depth ?? 15)
+    .setScale(opts.scale ?? 1.25)
+    .setRotation(opts.rotation ?? 0)
+    .setAlpha(opts.alpha ?? 1);
+  if (opts.tint !== undefined) fx.setTint(opts.tint);
+  fx.play(animKey);
+  fx.once('animationcomplete', () => {
+    if (fx.active) fx.destroy();
+  });
+  return fx;
+}
