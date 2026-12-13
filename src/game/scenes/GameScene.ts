@@ -87,8 +87,8 @@ export class GameScene extends Phaser.Scene {
   private lastMoveDir = new Phaser.Math.Vector2(1, 0);
   private nextEnemyUid = 1;
 
-  // HUD & overlays (camera-fixed)
-  private hudContainer!: Phaser.GameObjects.Container;
+  // HUD & overlays (camera-fixed directly on scene so hit-testing matches screen coords)
+  private xpBarBg!: Phaser.GameObjects.Rectangle;
   private hpBarFill!: Phaser.GameObjects.Rectangle;
   private hpText!: Phaser.GameObjects.Text;
   private xpBarFill!: Phaser.GameObjects.Rectangle;
@@ -99,7 +99,7 @@ export class GameScene extends Phaser.Scene {
   private dodgeBtnBg!: Phaser.GameObjects.Arc;
   private dodgeBtnLabel!: Phaser.GameObjects.Text;
 
-  private overlayContainer!: Phaser.GameObjects.Container;
+  private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
 
   constructor() {
@@ -191,7 +191,6 @@ export class GameScene extends Phaser.Scene {
 
     this.setupVirtualJoystick();
     this.buildHud();
-    this.overlayContainer = this.add.container(0, 0).setScrollFactor(0).setDepth(200);
 
     this.scale.on('resize', () => this.layoutUi());
     this.layoutUi();
@@ -254,37 +253,57 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildHud(): void {
-    this.hudContainer = this.add.container(0, 0).setScrollFactor(0).setDepth(100);
-
     // XP Bar across top
-    const xpBg = this.add.rectangle(0, 0, 100, 10, 0x0f172a, 0.9).setOrigin(0, 0).setName('xpBg');
-    this.xpBarFill = this.add.rectangle(0, 0, 0, 10, 0x38bdf8, 1).setOrigin(0, 0);
+    this.xpBarBg = this.add
+      .rectangle(0, 0, 100, 10, 0x0f172a, 0.9)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(100);
+    this.xpBarFill = this.add
+      .rectangle(0, 0, 0, 10, 0x38bdf8, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(101);
 
     // HP Bar top-left
-    const hpBg = this.add
+    this.add
       .rectangle(16, 22, 210, 22, 0x1e293b, 0.92)
       .setOrigin(0, 0)
-      .setStrokeStyle(1.5, 0x475569);
-    this.hpBarFill = this.add.rectangle(18, 24, 206, 18, 0xef4444, 1).setOrigin(0, 0);
+      .setStrokeStyle(1.5, 0x475569)
+      .setScrollFactor(0)
+      .setDepth(100);
+    this.hpBarFill = this.add
+      .rectangle(18, 24, 206, 18, 0xef4444, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(101);
     this.hpText = this.add
       .text(121, 33, '100 / 100', {
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(102);
 
-    this.levelText = this.add.text(16, 50, 'LVL 1', {
-      fontSize: '15px',
-      fontStyle: 'bold',
-      color: '#38bdf8',
-    });
+    this.levelText = this.add
+      .text(16, 50, 'LVL 1', {
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#38bdf8',
+      })
+      .setScrollFactor(0)
+      .setDepth(101);
 
-    this.skillsHudText = this.add.text(16, 72, '', {
-      fontSize: '12px',
-      color: '#cbd5e1',
-      lineSpacing: 3,
-    });
+    this.skillsHudText = this.add
+      .text(16, 72, '', {
+        fontSize: '12px',
+        color: '#cbd5e1',
+        lineSpacing: 3,
+      })
+      .setScrollFactor(0)
+      .setDepth(101);
 
     this.timerText = this.add
       .text(0, 22, '00:00', {
@@ -292,7 +311,9 @@ export class GameScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: '#f8fafc',
       })
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(101);
 
     this.killsText = this.add
       .text(0, 24, 'KILLS: 0', {
@@ -300,12 +321,16 @@ export class GameScene extends Phaser.Scene {
         fontStyle: 'bold',
         color: '#fbbf24',
       })
-      .setOrigin(1, 0);
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(101);
 
     // Mobile/desktop Dodge button bottom-right
     this.dodgeBtnBg = this.add
       .circle(0, 0, 38, 0x1e293b, 0.85)
       .setStrokeStyle(2.5, 0x38bdf8, 0.9)
+      .setScrollFactor(0)
+      .setDepth(101)
       .setInteractive({ useHandCursor: true });
     this.dodgeBtnBg.on('pointerdown', () => {
       if (this.phase === 'playing') this.tryDodge();
@@ -317,21 +342,29 @@ export class GameScene extends Phaser.Scene {
         color: '#f8fafc',
         align: 'center',
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(102);
+  }
 
-    this.hudContainer.add([
-      xpBg,
-      this.xpBarFill,
-      hpBg,
-      this.hpBarFill,
-      this.hpText,
-      this.levelText,
-      this.skillsHudText,
-      this.timerText,
-      this.killsText,
-      this.dodgeBtnBg,
-      this.dodgeBtnLabel,
-    ]);
+  private clearOverlay(): void {
+    for (const obj of this.overlayObjects) {
+      obj.destroy();
+    }
+    this.overlayObjects = [];
+  }
+
+  private registerOverlay(
+    objects: Array<
+      Phaser.GameObjects.GameObject &
+        Phaser.GameObjects.Components.ScrollFactor &
+        Phaser.GameObjects.Components.Depth
+    >
+  ): void {
+    for (const obj of objects) {
+      obj.setScrollFactor(0).setDepth(200 + this.overlayObjects.length);
+      this.overlayObjects.push(obj);
+    }
   }
 
   private isPointInDodgeButton(x: number, y: number): boolean {
@@ -342,8 +375,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
 
-    const xpBg = this.hudContainer.getByName('xpBg') as Phaser.GameObjects.Rectangle | null;
-    if (xpBg) xpBg.width = w;
+    this.xpBarBg.width = w;
     this.timerText.setPosition(w / 2, 20);
     this.killsText.setPosition(w - 16, 24);
     this.dodgeBtnBg.setPosition(w - 58, h - 62);
@@ -356,7 +388,7 @@ export class GameScene extends Phaser.Scene {
 
   private startNewRun(): void {
     this.clearEntities();
-    this.overlayContainer.removeAll(true);
+    this.clearOverlay();
 
     this.stats = createInitialPlayerStats();
     this.skills = createInitialSkillLevels();
@@ -982,7 +1014,7 @@ export class GameScene extends Phaser.Scene {
   private selectUpgrade(option: UpgradeOption): void {
     applyUpgrade(this.skills, this.stats, option.id);
     this.currentUpgradeOptions = [];
-    this.overlayContainer.removeAll(true);
+    this.clearOverlay();
     this.phase = 'playing';
     this.physics.world.resume();
     this.refreshHud();
@@ -1052,7 +1084,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showTitleOverlay(): void {
-    this.overlayContainer.removeAll(true);
+    this.clearOverlay();
     const w = this.scale.width;
     const h = this.scale.height;
 
@@ -1122,11 +1154,11 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.overlayContainer.add([backdrop, title, subtitle, controls, btnBg, btnText, recordText]);
+    this.registerOverlay([backdrop, title, subtitle, controls, btnBg, btnText, recordText]);
   }
 
   private showLevelUpOverlay(options: UpgradeOption[]): void {
-    this.overlayContainer.removeAll(true);
+    this.clearOverlay();
     const w = this.scale.width;
     const h = this.scale.height;
 
@@ -1139,7 +1171,7 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.overlayContainer.add([backdrop, header]);
+    this.registerOverlay([backdrop, header]);
 
     const vertical = w < 680;
     const cardW = vertical ? Math.min(340, w - 36) : Math.min(220, (w - 84) / 3);
@@ -1184,12 +1216,12 @@ export class GameScene extends Phaser.Scene {
       card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.96));
       card.on('pointerdown', () => this.selectUpgrade(opt));
 
-      this.overlayContainer.add([card, badge, name, desc]);
+      this.registerOverlay([card, badge, name, desc]);
     });
   }
 
   private showGameOverOverlay(): void {
-    this.overlayContainer.removeAll(true);
+    this.clearOverlay();
     const w = this.scale.width;
     const h = this.scale.height;
 
@@ -1243,7 +1275,7 @@ export class GameScene extends Phaser.Scene {
     btnBg.on('pointerout', () => btnBg.setFillStyle(0x22c55e));
     btnBg.on('pointerdown', () => this.startNewRun());
 
-    this.overlayContainer.add([backdrop, heading, runSummary, bestSummary, btnBg, btnText]);
+    this.registerOverlay([backdrop, heading, runSummary, bestSummary, btnBg, btnText]);
   }
 }
 
