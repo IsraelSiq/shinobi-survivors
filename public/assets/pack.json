@@ -4,47 +4,637 @@
       {
         "type": "spritesheet",
         "key": "art_shinobi",
-        "url": "assets/sprites/shinobi.png",
+        "url": "assets/characters/shinobi.png",
         "frameConfig": {
           "frameWidth": 48,
-          "frameHeight": 48
+          "frameHeight": 48,
+          "endFrame": 29
         }
       },
       {
         "type": "spritesheet",
-        "key": "art_enemy_bandit",
-        "url": "assets/sprites/enemy_bandit.png",
+        "key": "art_enemy_ronin",
+        "url": "assets/characters/enemy_ronin.png",
         "frameConfig": {
           "frameWidth": 48,
-          "frameHeight": 48
+          "frameHeight": 48,
+          "endFrame": 3
         }
       },
       {
         "type": "spritesheet",
         "key": "art_enemy_kunoichi",
-        "url": "assets/sprites/enemy_kunoichi.png",
+        "url": "assets/characters/enemy_kunoichi.png",
         "frameConfig": {
           "frameWidth": 48,
-          "frameHeight": 48
+          "frameHeight": 48,
+          "endFrame": 3
         }
       },
       {
         "type": "spritesheet",
         "key": "art_enemy_samurai",
-        "url": "assets/sprites/enemy_samurai.png",
+        "url": "assets/characters/enemy_samurai.png",
         "frameConfig": {
-          "frameWidth": 64,
-          "frameHeight": 64
+          "frameWidth": 48,
+          "frameHeight": 48,
+          "endFrame": 3
         }
       },
       {
         "type": "spritesheet",
-        "key": "art_elements",
-        "url": "assets/icons/elements.png",
+        "key": "art_enemy_archer",
+        "url": "assets/characters/enemy_archer.png",
         "frameConfig": {
           "frameWidth": 48,
-          "frameHeight": 48
+          "frameHeight": 48,
+          "endFrame": 3
         }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_stone_fist_monk",
+        "url": "assets/characters/enemy_stone_fist_monk.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_ghost",
+        "url": "assets/characters/enemy_ghost.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_oni_samurai",
+        "url": "assets/characters/boss_oni_samurai.png",
+        "frameConfig": {
+          "frameWidth": 88,
+          "frameHeight": 88,
+          "endFrame": 7
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_genjutsu_master",
+        "url": "assets/characters/boss_genjutsu_master.png",
+        "frameConfig": {
+          "frameWidth": 88,
+          "frameHeight": 88,
+          "endFrame": 7
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_summon_toad",
+        "url": "assets/characters/summon_toad.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_summon_crow",
+        "url": "assets/characters/summon_crow.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_summon_wolf",
+        "url": "assets/characters/summon_wolf.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_fireball",
+        "url": "assets/vfx/vfx_fireball.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_explosion",
+        "url": "assets/vfx/vfx_explosion.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_water_wave",
+        "url": "assets/vfx/vfx_water_wave.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_earth_spikes",
+        "url": "assets/vfx/vfx_earth_spikes.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_lightning",
+        "url": "assets/vfx/vfx_lightning.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_wind",
+        "url": "assets/vfx/vfx_wind.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_slash",
+        "url": "assets/vfx/vfx_slash.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_genjutsu_spiral",
+        "url": "assets/vfx/vfx_genjutsu_spiral.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_smoke_puff",
+        "url": "assets/vfx/vfx_smoke_puff.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_vfx_summon_circle",
+        "url": "assets/vfx/vfx_summon_circle.png",
+        "frameConfig": {
+          "frameWidth": 80,
+          "frameHeight": 40,
+          "endFrame": 3
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_jutsu_icons",
+        "url": "assets/ui/jutsu_icons.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "endFrame": 15
+        }
+      },
+      {
+        "type": "image",
+        "key": "art_hud_scroll_panel",
+        "url": "assets/ui/hud_scroll_panel.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_hp_bar",
+        "url": "assets/ui/hud_hp_bar.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_chakra_bar",
+        "url": "assets/ui/hud_chakra_bar.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_boss_bar",
+        "url": "assets/ui/hud_boss_bar.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_ribbon_banner",
+        "url": "assets/ui/hud_ribbon_banner.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_wide_button_bright",
+        "url": "assets/ui/hud_wide_button_bright.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_wide_button_dark",
+        "url": "assets/ui/hud_wide_button_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_square_button_bright",
+        "url": "assets/ui/hud_square_button_bright.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_square_button_dark",
+        "url": "assets/ui/hud_square_button_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_wide_frame_bright",
+        "url": "assets/ui/hud_wide_frame_bright.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_wide_frame_dark",
+        "url": "assets/ui/hud_wide_frame_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_square_frame_bright",
+        "url": "assets/ui/hud_square_frame_bright.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_square_frame_dark",
+        "url": "assets/ui/hud_square_frame_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_coin_slot_bright",
+        "url": "assets/ui/hud_coin_slot_bright.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_coin_slot_dark",
+        "url": "assets/ui/hud_coin_slot_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_scroll_tag_light",
+        "url": "assets/ui/hud_scroll_tag_light.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_scroll_tag_dark",
+        "url": "assets/ui/hud_scroll_tag_dark.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_bar_bracket_left",
+        "url": "assets/ui/hud_bar_bracket_left.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_bar_bracket_right",
+        "url": "assets/ui/hud_bar_bracket_right.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_tag_bracket_left",
+        "url": "assets/ui/hud_tag_bracket_left.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_tag_bracket_right",
+        "url": "assets/ui/hud_tag_bracket_right.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_small_bracket_left",
+        "url": "assets/ui/hud_small_bracket_left.png"
+      },
+      {
+        "type": "image",
+        "key": "art_hud_small_bracket_right",
+        "url": "assets/ui/hud_small_bracket_right.png"
+      },
+      {
+        "type": "image",
+        "key": "art_pickup_onigiri",
+        "url": "assets/pickups/pickup_onigiri.png"
+      },
+      {
+        "type": "image",
+        "key": "art_pickup_chest",
+        "url": "assets/pickups/pickup_chest.png"
+      },
+      {
+        "type": "image",
+        "key": "art_pickup_chakra_orb",
+        "url": "assets/pickups/pickup_chakra_orb.png"
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_village_tiles",
+        "url": "assets/village/village_tiles.png",
+        "frameConfig": {
+          "frameWidth": 32,
+          "frameHeight": 32,
+          "endFrame": 96
+        }
+      },
+      {
+        "type": "image",
+        "key": "art_prop_house_front",
+        "url": "assets/village/prop_house_front.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_gable_wide",
+        "url": "assets/village/prop_roof_gable_wide.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_gable",
+        "url": "assets/village/prop_roof_gable.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_corner",
+        "url": "assets/village/prop_roof_corner.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_cap",
+        "url": "assets/village/prop_roof_cap.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_ridge",
+        "url": "assets/village/prop_roof_ridge.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_skirt",
+        "url": "assets/village/prop_roof_skirt.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_gable_lower",
+        "url": "assets/village/prop_roof_gable_lower.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_trim",
+        "url": "assets/village/prop_roof_trim.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_support",
+        "url": "assets/village/prop_roof_support.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_roof_eave",
+        "url": "assets/village/prop_roof_eave.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_bamboo_fence",
+        "url": "assets/village/prop_bamboo_fence.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_stake_fence",
+        "url": "assets/village/prop_stake_fence.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_deck",
+        "url": "assets/village/prop_deck.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_small_ladder",
+        "url": "assets/village/prop_small_ladder.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_wood_steps",
+        "url": "assets/village/prop_wood_steps.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_stone_steps",
+        "url": "assets/village/prop_stone_steps.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_lit_lantern_1",
+        "url": "assets/village/prop_lit_lantern_1.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_lit_lantern_2",
+        "url": "assets/village/prop_lit_lantern_2.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_round",
+        "url": "assets/village/prop_rock_round.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_cluster",
+        "url": "assets/village/prop_rock_cluster.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_tall",
+        "url": "assets/village/prop_rock_tall.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_pebbles",
+        "url": "assets/village/prop_pebbles.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_grass_tuft",
+        "url": "assets/village/prop_grass_tuft.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_shard",
+        "url": "assets/village/prop_rock_shard.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_slab",
+        "url": "assets/village/prop_rock_slab.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_stack",
+        "url": "assets/village/prop_rock_stack.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_flat",
+        "url": "assets/village/prop_rock_flat.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rock_moss",
+        "url": "assets/village/prop_rock_moss.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_pine_small",
+        "url": "assets/village/prop_pine_small.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_torii",
+        "url": "assets/village/prop_torii.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_unlit_lantern",
+        "url": "assets/village/prop_unlit_lantern.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_crate_horizontal",
+        "url": "assets/village/prop_crate_horizontal.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_crate_vertical",
+        "url": "assets/village/prop_crate_vertical.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_barrel_closed",
+        "url": "assets/village/prop_barrel_closed.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_barrel_open",
+        "url": "assets/village/prop_barrel_open.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_weapon_crate",
+        "url": "assets/village/prop_weapon_crate.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rope_fence_double",
+        "url": "assets/village/prop_rope_fence_double.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_rope_fence_single",
+        "url": "assets/village/prop_rope_fence_single.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_hanging_sign",
+        "url": "assets/village/prop_hanging_sign.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_pine_large",
+        "url": "assets/village/prop_pine_large.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_maple_red",
+        "url": "assets/village/prop_maple_red.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_maple_orange",
+        "url": "assets/village/prop_maple_orange.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_training_dummy_tall",
+        "url": "assets/village/prop_training_dummy_tall.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_training_dummy_short",
+        "url": "assets/village/prop_training_dummy_short.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_spear_rack_full",
+        "url": "assets/village/prop_spear_rack_full.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_spear_rack_single",
+        "url": "assets/village/prop_spear_rack_single.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_sword_rack",
+        "url": "assets/village/prop_sword_rack.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_target",
+        "url": "assets/village/prop_target.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_stone_wall_corner",
+        "url": "assets/village/prop_stone_wall_corner.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_banner_post",
+        "url": "assets/village/prop_banner_post.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_wood_bridge",
+        "url": "assets/village/prop_wood_bridge.png"
+      },
+      {
+        "type": "image",
+        "key": "art_prop_stone_lantern",
+        "url": "assets/village/prop_stone_lantern.png"
       },
       {
         "type": "image",
@@ -52,12 +642,7 @@
         "url": "assets/projectiles/kunai.png"
       },
       {
-        "type": "image",
-        "key": "art_card_frame",
-        "url": "assets/ui/card_frame.png"
-      },
-      {
-        "type": "json",
+        "type": "animation",
         "key": "art_anims",
         "url": "assets/anims.json"
       }
