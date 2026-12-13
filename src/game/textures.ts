@@ -11,6 +11,8 @@ export function registerGameTextures(scene: Phaser.Scene): void {
   createOniBossTexture(scene);
   createKunaiTexture(scene);
   createFireballTexture(scene);
+  createWaterWaveTexture(scene);
+  createWindBladeTexture(scene);
   createXpOrbTexture(scene, 'xp_small', 0x38bdf8, 0xe0f2fe, 12);
   createXpOrbTexture(scene, 'xp_large', 0xfacc15, 0xfef9c3, 18);
   createHealTexture(scene);
@@ -182,6 +184,30 @@ function createFireballTexture(scene: Phaser.Scene): void {
   g.fillStyle(0xfef08a, 1);
   g.fillCircle(14, 14, 6);
   g.generateTexture('proj_fireball', 28, 28);
+  g.destroy();
+}
+
+function createWaterWaveTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x0ea5e9, 0.88);
+  g.fillRoundedRect(2, 3, 24, 30, 10);
+  g.lineStyle(2.5, 0xbae6fd, 0.95);
+  g.strokeRoundedRect(2, 3, 24, 30, 10);
+  g.fillStyle(0xe0f2fe, 0.8);
+  g.fillCircle(17, 12, 4);
+  g.fillCircle(19, 24, 3);
+  g.generateTexture('proj_water_wave', 28, 36);
+  g.destroy();
+}
+
+function createWindBladeTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x2dd4bf, 0.92);
+  g.fillTriangle(30, 12, 4, 2, 12, 12);
+  g.fillTriangle(30, 12, 4, 22, 12, 12);
+  g.lineStyle(2, 0xccfbf1, 1);
+  g.lineBetween(10, 12, 28, 12);
+  g.generateTexture('proj_wind_blade', 32, 24);
   g.destroy();
 }
 

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_CARD_LEVEL, getDualFusionName } from '../config';
 import { loadSaveData, recordRunResult } from '../storage';
 import {
   addXp,
   applyUpgrade,
+  chooseElement,
+  countActiveJutsus,
   createInitialPlayerStats,
   createInitialSkillLevels,
+  getMaxJutsuSlots,
+  getPendingElementChoices,
+  getRankForLevel,
   rollUpgradeOptions,
   xpForLevel,
 } from '../upgrades';
@@ -34,14 +40,97 @@ describe('upgrades & progression', () => {
     expect(fresh.xp).toBeLessThan(fresh.xpToNext);
   });
 
-  it('rolls distinct upgrade options and excludes maxed skills', () => {
+  it('maps levels to the full shinobi rank ladder and element choice milestones', () => {
+    expect(getRankForLevel(1)).toBe('aprendiz');
+    expect(getRankForLevel(7)).toBe('aprendiz');
+    expect(getRankForLevel(8)).toBe('genin');
+    expect(getRankForLevel(15)).toBe('chunin');
+    expect(getRankForLevel(25)).toBe('jounin');
+    expect(getRankForLevel(45)).toBe('anbu');
+    expect(getRankForLevel(60)).toBe('kage');
+
+    expect(getMaxJutsuSlots('aprendiz')).toBe(1);
+    expect(getMaxJutsuSlots('genin')).toBe(2);
+    expect(getMaxJutsuSlots('chunin')).toBe(4);
+    expect(getMaxJutsuSlots('jounin')).toBe(5);
+    expect(getMaxJutsuSlots('anbu')).toBe(6);
+    expect(getMaxJutsuSlots('kage')).toBe(7);
+
+    const stats = createInitialPlayerStats();
+    stats.level = 8;
+    stats.rank = 'genin';
+    expect(getPendingElementChoices(stats)).toBe(1);
+
+    stats.level = 25;
+    stats.rank = 'jounin';
+    expect(getPendingElementChoices(stats)).toBe(2);
+
+    stats.level = 60;
+    stats.rank = 'kage';
+    expect(getPendingElementChoices(stats)).toBe(3);
+  });
+
+  it('enforces jutsu slot limits per rank and caps skills at level 10', () => {
     const skills = createInitialSkillLevels();
-    skills.kunai = 6; // maxed
-    const options = rollUpgradeOptions(skills, 3, () => 0);
-    expect(options).toHaveLength(3);
-    expect(options.some((o) => o.id === 'kunai')).toBe(false);
-    const uniqueIds = new Set(options.map((o) => o.id));
-    expect(uniqueIds.size).toBe(3);
+    const stats = createInitialPlayerStats(); // aprendiz -> 1 jutsu slot
+
+    // Pick first jutsu (fills the 1 aprendiz slot)
+    applyUpgrade(skills, stats, 'taijutsu_kick');
+    expect(countActiveJutsus(skills)).toBe(1);
+
+    // Attempting to learn a second jutsu while aprendiz is blocked
+    applyUpgrade(skills, stats, 'genjutsu_aura');
+    expect(skills.genjutsu_aura).toBe(0);
+
+    // Roll options must never offer locked level-0 jutsus when slots are full
+    const options = rollUpgradeOptions(skills, stats, 10, () => 0);
+    expect(options.some((o) => o.id === 'genjutsu_aura')).toBe(false);
+    expect(options.some((o) => o.id === 'ninjutsu_clone')).toBe(false);
+    expect(options.some((o) => o.id === 'taijutsu_kick')).toBe(true);
+
+    // Promoting to Genin opens a 2nd jutsu slot
+    stats.level = 8;
+    stats.rank = 'genin';
+    const geninOptions = rollUpgradeOptions(skills, stats, 10, () => 0);
+    expect(geninOptions.some((o) => o.id === 'genjutsu_aura')).toBe(true);
+
+    // Maxed skill at level 10 is excluded from future rolls
+    skills.kunai = MAX_CARD_LEVEL;
+    const afterMax = rollUpgradeOptions(skills, stats, 10, () => 0);
+    expect(afterMax.some((o) => o.id === 'kunai')).toBe(false);
+  });
+
+  it('unlocks elemental signature jutsus, passives, and dual fusion names', () => {
+    const skills = createInitialSkillLevels();
+    const stats = createInitialPlayerStats();
+    stats.level = 8;
+    stats.rank = 'genin';
+
+    // Fireball not available before choosing Fogo
+    expect(rollUpgradeOptions(skills, stats, 20, () => 0).some((o) => o.id === 'ninjutsu_fireball')).toBe(false);
+
+    expect(chooseElement(skills, stats, 'fogo')).toBe(true);
+    expect(chooseElement(skills, stats, 'fogo')).toBe(false); // no duplicates
+    expect(rollUpgradeOptions(skills, stats, 20, () => 0).some((o) => o.id === 'ninjutsu_fireball')).toBe(true);
+
+    // Terra activates rock shield
+    expect(chooseElement(skills, stats, 'terra')).toBe(true);
+    expect(stats.maxShield).toBeGreaterThan(0);
+    expect(stats.shield).toBe(stats.maxShield);
+
+    // Vento boosts moveSpeed and Água reduces dodgeCooldownMs
+    const beforeWind = stats.moveSpeed;
+    chooseElement(skills, stats, 'vento');
+    expect(stats.moveSpeed).toBeGreaterThan(beforeWind);
+
+    const beforeWater = stats.dodgeCooldownMs;
+    chooseElement(skills, stats, 'agua');
+    expect(stats.dodgeCooldownMs).toBeLessThan(beforeWater);
+
+    // Dual fusion lookup
+    expect(getDualFusionName('agua', 'vento')).toBe('Gelo');
+    expect(getDualFusionName('fogo', 'terra')).toBe('Lava');
+    expect(getDualFusionName('terra', 'fogo')).toBe('Lava');
   });
 
   it('applies passive upgrades to player stats', () => {

@@ -1,32 +1,56 @@
 import Phaser from 'phaser';
-import { ENEMY_ARCHETYPES, PLAYER_BASE, WORLD_SIZE } from '../config';
+import {
+  ELEMENT_BY_ID,
+  ENEMY_ARCHETYPES,
+  PLAYER_BASE,
+  RANK_BY_ID,
+  WORLD_SIZE,
+  getDualFusionName,
+} from '../config';
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
-import type { EnemyArchetype, PlayerStats, SaveData, SkillLevels, UpgradeOption } from '../types';
+import type {
+  ElementDefinition,
+  EnemyArchetype,
+  PlayerStats,
+  SaveData,
+  SkillLevels,
+  UpgradeOption,
+} from '../types';
 import {
   addXp,
   applyUpgrade,
+  chooseElement,
+  countActiveJutsus,
   createInitialPlayerStats,
   createInitialSkillLevels,
+  getAvailableElementChoices,
+  getMaxJutsuSlots,
+  getPendingElementChoices,
   rollUpgradeOptions,
 } from '../upgrades';
 
-type GamePhase = 'title' | 'playing' | 'levelup' | 'gameover';
+type GamePhase = 'title' | 'playing' | 'levelup' | 'element_choice' | 'gameover';
 
 interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   archetype: EnemyArchetype;
   hp: number;
   maxHp: number;
   slowUntil: number;
+  stunUntil: number;
+  burnUntil: number;
+  nextBurnTickMs: number;
   knockbackUntil: number;
   hitFlashUntil: number;
 }
 
 interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
-  kind: 'kunai' | 'fireball';
+  kind: 'kunai' | 'fireball' | 'water_wave' | 'wind_blade';
   damage: number;
   pierceLeft: number;
   explosionRadius: number;
+  knockback: number;
+  slowMs: number;
   expiresAt: number;
   hitIds: Set<number>;
 }
@@ -61,6 +85,8 @@ export class GameScene extends Phaser.Scene {
     ONE: Phaser.Input.Keyboard.Key;
     TWO: Phaser.Input.Keyboard.Key;
     THREE: Phaser.Input.Keyboard.Key;
+    FOUR: Phaser.Input.Keyboard.Key;
+    FIVE: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -77,8 +103,15 @@ export class GameScene extends Phaser.Scene {
   private nextKunaiMs = 0;
   private nextTaijutsuMs = 1200;
   private nextGenjutsuTickMs = 0;
+  private nextCloneFireMs = 1100;
   private nextFireballMs = 1500;
+  private nextWaterWaveMs = 1600;
+  private nextEarthSpikesMs = 1700;
   private nextLightningMs = 1800;
+  private nextWindBladeMs = 1300;
+  private nextWaterRegenMs = 500;
+  private nextEarthShieldMs = 0;
+  private cloneSprites: Phaser.GameObjects.Image[] = [];
 
   private invulnUntilMs = 0;
   private dodgeReadyAtMs = 0;
@@ -103,6 +136,7 @@ export class GameScene extends Phaser.Scene {
 
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
+  private currentElementOptions: ElementDefinition[] = [];
   private pendingLevelUps = 0;
 
   constructor() {
@@ -190,6 +224,8 @@ export class GameScene extends Phaser.Scene {
       ONE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
       TWO: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
       THREE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
+      FOUR: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
+      FIVE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
     };
 
     this.setupVirtualJoystick();
@@ -394,6 +430,7 @@ export class GameScene extends Phaser.Scene {
 
     this.refreshHud();
     if (this.phase === 'title') this.showTitleOverlay();
+    else if (this.phase === 'element_choice') this.showElementChoiceOverlay(this.currentElementOptions);
     else if (this.phase === 'levelup') this.showLevelUpOverlay(this.currentUpgradeOptions);
     else if (this.phase === 'gameover') this.showGameOverOverlay();
   }
@@ -410,12 +447,20 @@ export class GameScene extends Phaser.Scene {
     this.nextKunaiMs = 200;
     this.nextTaijutsuMs = 1000;
     this.nextGenjutsuTickMs = 0;
+    this.nextCloneFireMs = 1100;
     this.nextFireballMs = 1200;
+    this.nextWaterWaveMs = 1300;
+    this.nextEarthSpikesMs = 1500;
     this.nextLightningMs = 1400;
+    this.nextWindBladeMs = 1100;
+    this.nextWaterRegenMs = 500;
+    this.nextEarthShieldMs = 0;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
     this.dodgeEndAtMs = 0;
     this.pendingLevelUps = 0;
+    this.currentElementOptions = [];
+    this.currentUpgradeOptions = [];
     this.joyPointerId = null;
     this.joyVector.set(0, 0);
     this.joyBase.setVisible(false);
@@ -436,9 +481,30 @@ export class GameScene extends Phaser.Scene {
     this.enemies.clear(true, true);
     this.projectiles.clear(true, true);
     this.pickups.clear(true, true);
+    for (const clone of this.cloneSprites) {
+      clone.destroy();
+    }
+    this.cloneSprites = [];
   }
 
   update(_time: number, delta: number): void {
+    if (this.phase === 'element_choice') {
+      const elementKeys = [
+        this.keys.ONE,
+        this.keys.TWO,
+        this.keys.THREE,
+        this.keys.FOUR,
+        this.keys.FIVE,
+      ];
+      for (let i = 0; i < elementKeys.length; i++) {
+        if (Phaser.Input.Keyboard.JustDown(elementKeys[i]) && this.currentElementOptions[i]) {
+          this.selectElement(this.currentElementOptions[i]);
+          break;
+        }
+      }
+      return;
+    }
+
     if (this.phase === 'levelup') {
       if (Phaser.Input.Keyboard.JustDown(this.keys.ONE) && this.currentUpgradeOptions[0]) {
         this.selectUpgrade(this.currentUpgradeOptions[0]);
@@ -455,6 +521,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, 50);
     this.elapsedMs += dt;
 
+    this.updateElementalPassives();
     this.updateMovement();
     this.updateSpawning();
     this.updateEnemies();
@@ -462,6 +529,27 @@ export class GameScene extends Phaser.Scene {
     this.updateProjectiles();
     this.updatePickups(dt);
     this.refreshHud();
+  }
+
+  private updateElementalPassives(): void {
+    // Água — Fluxo Vital: +2 HP/s
+    if (this.stats.elements.includes('agua') && this.elapsedMs >= this.nextWaterRegenMs) {
+      this.nextWaterRegenMs = this.elapsedMs + 500;
+      if (this.stats.hp < this.stats.maxHp) {
+        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 1);
+      }
+    }
+
+    // Terra — Pele de Rocha: escudo recarrega periodicamente após dano
+    if (
+      this.stats.elements.includes('terra') &&
+      this.stats.maxShield > 0 &&
+      this.stats.shield < this.stats.maxShield &&
+      this.elapsedMs >= this.nextEarthShieldMs
+    ) {
+      this.stats.shield = this.stats.maxShield;
+      this.spawnDamageNumber(this.player.x, this.player.y - 26, this.stats.maxShield, 0xd97706);
+    }
   }
 
   private updateMovement(): void {
@@ -577,6 +665,9 @@ export class GameScene extends Phaser.Scene {
     enemy.maxHp = Math.round(archetype.hp * hpScale);
     enemy.hp = enemy.maxHp;
     enemy.slowUntil = 0;
+    enemy.stunUntil = 0;
+    enemy.burnUntil = 0;
+    enemy.nextBurnTickMs = 0;
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
     enemy.setCircle(
@@ -596,6 +687,19 @@ export class GameScene extends Phaser.Scene {
         enemy.clearTint();
       }
 
+      // Fogo — Queimadura (DoT)
+      if (enemy.burnUntil > this.elapsedMs && this.elapsedMs >= enemy.nextBurnTickMs) {
+        enemy.nextBurnTickMs = this.elapsedMs + 500;
+        const burnDmg = Math.max(4, Math.round(5 + this.stats.level * 0.6));
+        this.damageEnemy(enemy, burnDmg, 0xfb923c, true, false);
+        if (!enemy.active) return true;
+      }
+
+      if (this.elapsedMs < enemy.stunUntil) {
+        enemy.setVelocity(0, 0);
+        return true;
+      }
+
       if (this.elapsedMs < enemy.knockbackUntil) return true;
 
       const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
@@ -607,11 +711,21 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private getSkillCooldownMult(): number {
+    return this.stats.elements.includes('raio') ? 0.85 : 1;
+  }
+
+  private getRangeMult(): number {
+    return this.stats.elements.includes('vento') ? 1.15 : 1;
+  }
+
   private updateSkills(): void {
-    // 1. Arma Base: Kunai Veloz
+    const cdMult = this.getSkillCooldownMult();
+
+    // 1. Arma Base: Kunai Veloz (Nv. 1..10)
     if (this.elapsedMs >= this.nextKunaiMs) {
       const lvl = this.skills.kunai;
-      const cooldown = Math.max(260, 620 - (lvl - 1) * 65);
+      const cooldown = Math.round(Math.max(220, 620 - (lvl - 1) * 44) * cdMult);
       this.nextKunaiMs = this.elapsedMs + cooldown;
       this.fireKunai(lvl);
     }
@@ -619,7 +733,7 @@ export class GameScene extends Phaser.Scene {
     // 2. Taijutsu: Chute Furacão (melee shockwave + knockback)
     if (this.skills.taijutsu_kick > 0 && this.elapsedMs >= this.nextTaijutsuMs) {
       const lvl = this.skills.taijutsu_kick;
-      const cooldown = Math.max(1050, 1950 - (lvl - 1) * 180);
+      const cooldown = Math.round(Math.max(850, 1950 - (lvl - 1) * 115) * cdMult);
       this.nextTaijutsuMs = this.elapsedMs + cooldown;
       this.triggerTaijutsuKick(lvl);
     }
@@ -627,7 +741,7 @@ export class GameScene extends Phaser.Scene {
     // 3. Genjutsu: Domínio da Névoa (aura sem projétil)
     if (this.skills.genjutsu_aura > 0) {
       const lvl = this.skills.genjutsu_aura;
-      const radius = 92 + (lvl - 1) * 24;
+      const radius = 92 + (lvl - 1) * 16;
       this.genjutsuRing.setVisible(true).setPosition(this.player.x, this.player.y).setRadius(radius);
       const pulseScale = 0.92 + Math.sin(this.elapsedMs * 0.006) * 0.08;
       this.genjutsuPulse
@@ -636,8 +750,8 @@ export class GameScene extends Phaser.Scene {
         .setRadius(radius * pulseScale);
 
       if (this.elapsedMs >= this.nextGenjutsuTickMs) {
-        this.nextGenjutsuTickMs = this.elapsedMs + 340;
-        const tickDamage = Math.round(7 + lvl * 4.5);
+        this.nextGenjutsuTickMs = this.elapsedMs + Math.round(340 * cdMult);
+        const tickDamage = Math.round(7 + lvl * 3.8);
         this.enemies.children.each((obj) => {
           const enemy = obj as EnemyEntity;
           if (!enemy.active) return true;
@@ -651,20 +765,99 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 4. Ninjutsu: Bola de Fogo
+    // 4. Ninjutsu: Clone das Sombras
+    if (this.skills.ninjutsu_clone > 0) {
+      this.updateShadowClones(this.skills.ninjutsu_clone, cdMult);
+    }
+
+    // 5. Ninjutsu (Fogo): Bola de Fogo
     if (this.skills.ninjutsu_fireball > 0 && this.elapsedMs >= this.nextFireballMs) {
       const lvl = this.skills.ninjutsu_fireball;
-      const cooldown = Math.max(1250, 2450 - (lvl - 1) * 240);
+      const cooldown = Math.round(Math.max(1050, 2450 - (lvl - 1) * 150) * cdMult);
       this.nextFireballMs = this.elapsedMs + cooldown;
       this.fireFireball(lvl);
     }
 
-    // 5. Ninjutsu: Raio em Cadeia
+    // 6. Ninjutsu (Água): Onda Torrencial
+    if (this.skills.ninjutsu_water_wave > 0 && this.elapsedMs >= this.nextWaterWaveMs) {
+      const lvl = this.skills.ninjutsu_water_wave;
+      const cooldown = Math.round(Math.max(1000, 2250 - (lvl - 1) * 135) * cdMult);
+      this.nextWaterWaveMs = this.elapsedMs + cooldown;
+      this.fireWaterWave(lvl);
+    }
+
+    // 7. Ninjutsu (Terra): Estacas de Rocha
+    if (this.skills.ninjutsu_earth_spikes > 0 && this.elapsedMs >= this.nextEarthSpikesMs) {
+      const lvl = this.skills.ninjutsu_earth_spikes;
+      const cooldown = Math.round(Math.max(1150, 2500 - (lvl - 1) * 145) * cdMult);
+      this.nextEarthSpikesMs = this.elapsedMs + cooldown;
+      this.triggerEarthSpikes(lvl);
+    }
+
+    // 8. Ninjutsu (Raio): Raio em Cadeia
     if (this.skills.ninjutsu_lightning > 0 && this.elapsedMs >= this.nextLightningMs) {
       const lvl = this.skills.ninjutsu_lightning;
-      const cooldown = Math.max(1150, 2350 - (lvl - 1) * 230);
+      const cooldown = Math.round(Math.max(950, 2350 - (lvl - 1) * 145) * cdMult);
       this.nextLightningMs = this.elapsedMs + cooldown;
       this.triggerChainLightning(lvl);
+    }
+
+    // 9. Ninjutsu (Vento): Lâmina de Vento
+    if (this.skills.ninjutsu_wind_blade > 0 && this.elapsedMs >= this.nextWindBladeMs) {
+      const lvl = this.skills.ninjutsu_wind_blade;
+      const cooldown = Math.round(Math.max(700, 1700 - (lvl - 1) * 110) * cdMult);
+      this.nextWindBladeMs = this.elapsedMs + cooldown;
+      this.fireWindBlade(lvl);
+    }
+  }
+
+  private updateShadowClones(lvl: number, cdMult: number): void {
+    const desiredCount = lvl >= 10 ? 4 : lvl >= 7 ? 3 : lvl >= 4 ? 2 : 1;
+    while (this.cloneSprites.length < desiredCount) {
+      const clone = this.add
+        .image(this.player.x, this.player.y, 'player_shinobi')
+        .setAlpha(0.62)
+        .setTint(0x93c5fd)
+        .setScale(0.84)
+        .setDepth(9);
+      this.cloneSprites.push(clone);
+    }
+
+    const orbitRadius = 56;
+    const baseAngle = this.elapsedMs * 0.0024;
+    for (let i = 0; i < this.cloneSprites.length; i++) {
+      const angle = baseAngle + (i * Math.PI * 2) / this.cloneSprites.length;
+      const cx = this.player.x + Math.cos(angle) * orbitRadius;
+      const cy = this.player.y + Math.sin(angle) * orbitRadius;
+      this.cloneSprites[i].setPosition(cx, cy);
+      this.cloneSprites[i].setFlipX(this.player.flipX);
+    }
+
+    if (this.elapsedMs < this.nextCloneFireMs) return;
+    const cooldown = Math.round(Math.max(550, 1350 - (lvl - 1) * 85) * cdMult);
+    this.nextCloneFireMs = this.elapsedMs + cooldown;
+
+    const target = this.findNearestEnemy(Math.round(620 * this.getRangeMult()));
+    const damage = Math.round(12 + (lvl - 1) * 4.5);
+    const pierce = lvl >= 6 ? 2 : 1;
+
+    for (const clone of this.cloneSprites) {
+      const angle = target
+        ? Phaser.Math.Angle.Between(clone.x, clone.y, target.x, target.y)
+        : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
+      const proj = this.projectiles.create(clone.x, clone.y, 'proj_kunai') as ProjectileEntity;
+      proj.setDepth(12);
+      proj.setRotation(angle);
+      proj.setTint(0x93c5fd);
+      proj.kind = 'kunai';
+      proj.damage = damage;
+      proj.pierceLeft = pierce;
+      proj.explosionRadius = 0;
+      proj.knockback = 0;
+      proj.slowMs = 0;
+      proj.expiresAt = this.elapsedMs + 1250;
+      proj.hitIds = new Set();
+      proj.setVelocity(Math.cos(angle) * 540, Math.sin(angle) * 540);
     }
   }
 
@@ -686,15 +879,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fireKunai(lvl: number): void {
-    const target = this.findNearestEnemy(680);
+    const target = this.findNearestEnemy(Math.round(680 * this.getRangeMult()));
     const baseAngle = target
       ? Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y)
       : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
 
-    const count = lvl >= 6 ? 5 : lvl >= 4 ? 3 : lvl >= 2 ? 2 : 1;
-    const pierce = lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1;
-    const damage = Math.round(14 + (lvl - 1) * 5.5);
-    const spread = 0.16;
+    const count = lvl >= 9 ? 6 : lvl >= 6 ? 5 : lvl >= 4 ? 3 : lvl >= 2 ? 2 : 1;
+    const windPierce = this.stats.elements.includes('vento') ? 1 : 0;
+    const pierce = (lvl >= 8 ? 4 : lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1) + windPierce;
+    const damage = Math.round(14 + (lvl - 1) * 4.8);
+    const spread = 0.14;
 
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
@@ -710,7 +904,9 @@ export class GameScene extends Phaser.Scene {
       proj.damage = damage;
       proj.pierceLeft = pierce;
       proj.explosionRadius = 0;
-      proj.expiresAt = this.elapsedMs + 1400;
+      proj.knockback = 0;
+      proj.slowMs = 0;
+      proj.expiresAt = this.elapsedMs + Math.round(1400 * this.getRangeMult());
       proj.hitIds = new Set();
       proj.setVelocity(Math.cos(angle) * 560, Math.sin(angle) * 560);
     }
@@ -753,7 +949,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fireFireball(lvl: number): void {
-    const target = this.findNearestEnemy(760);
+    const target = this.findNearestEnemy(Math.round(760 * this.getRangeMult()));
     if (!target) return;
 
     const angle = Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y);
@@ -763,14 +959,129 @@ export class GameScene extends Phaser.Scene {
       'proj_fireball'
     ) as ProjectileEntity;
     proj.setDepth(12);
-    proj.setScale(1 + (lvl - 1) * 0.1);
+    proj.setScale(1 + (lvl - 1) * 0.08);
     proj.kind = 'fireball';
-    proj.damage = Math.round(32 + (lvl - 1) * 15);
+    proj.damage = Math.round(32 + (lvl - 1) * 12);
     proj.pierceLeft = 1;
-    proj.explosionRadius = 78 + (lvl - 1) * 18;
+    proj.explosionRadius = 78 + (lvl - 1) * 12;
+    proj.knockback = 0;
+    proj.slowMs = 0;
     proj.expiresAt = this.elapsedMs + 1900;
     proj.hitIds = new Set();
     proj.setVelocity(Math.cos(angle) * 390, Math.sin(angle) * 390);
+  }
+
+  private fireWaterWave(lvl: number): void {
+    const target = this.findNearestEnemy(Math.round(680 * this.getRangeMult()));
+    const baseAngle = target
+      ? Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y)
+      : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
+
+    const count = lvl >= 7 ? 3 : lvl >= 4 ? 2 : 1;
+    const damage = Math.round(24 + (lvl - 1) * 9);
+    const pierce = 4 + Math.floor(lvl / 2);
+
+    for (let i = 0; i < count; i++) {
+      const angle = baseAngle + (i - (count - 1) / 2) * 0.28;
+      const proj = this.projectiles.create(
+        this.player.x,
+        this.player.y,
+        'proj_water_wave'
+      ) as ProjectileEntity;
+      proj.setDepth(12);
+      proj.setRotation(angle);
+      proj.setScale(1 + (lvl - 1) * 0.06);
+      proj.kind = 'water_wave';
+      proj.damage = damage;
+      proj.pierceLeft = pierce;
+      proj.explosionRadius = 0;
+      proj.knockback = 180 + lvl * 18;
+      proj.slowMs = 1500;
+      proj.expiresAt = this.elapsedMs + 1650;
+      proj.hitIds = new Set();
+      proj.setVelocity(Math.cos(angle) * 360, Math.sin(angle) * 360);
+    }
+  }
+
+  private triggerEarthSpikes(lvl: number): void {
+    const maxRange = Math.round(480 * this.getRangeMult());
+    const candidates: EnemyEntity[] = [];
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active) return true;
+      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (d <= maxRange) candidates.push(enemy);
+      return true;
+    });
+    if (candidates.length === 0) return;
+
+    const eruptions = lvl >= 8 ? 4 : lvl >= 5 ? 3 : lvl >= 2 ? 2 : 1;
+    const radius = 56 + (lvl - 1) * 7;
+    const damage = Math.round(30 + (lvl - 1) * 11);
+
+    for (let e = 0; e < eruptions && candidates.length > 0; e++) {
+      const idx = Math.floor(Math.random() * candidates.length);
+      const target = candidates.splice(idx, 1)[0];
+      const ex = target.x;
+      const ey = target.y;
+
+      const spike = this.add
+        .circle(ex, ey, 14, 0xd97706, 0.42)
+        .setStrokeStyle(3.5, 0xfde68a, 0.95)
+        .setDepth(11);
+      this.tweens.add({
+        targets: spike,
+        scale: radius / 14,
+        alpha: 0,
+        duration: 280,
+        ease: 'Cubic.easeOut',
+        onComplete: () => spike.destroy(),
+      });
+
+      this.enemies.children.each((obj) => {
+        const enemy = obj as EnemyEntity;
+        if (!enemy.active) return true;
+        const dist = Phaser.Math.Distance.Between(ex, ey, enemy.x, enemy.y);
+        if (dist <= radius + enemy.archetype.radius) {
+          if (!enemy.archetype.isBoss) {
+            enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 550);
+          }
+          this.damageEnemy(enemy, damage, 0xf59e0b, true);
+        }
+        return true;
+      });
+    }
+  }
+
+  private fireWindBlade(lvl: number): void {
+    const target = this.findNearestEnemy(Math.round(780 * this.getRangeMult()));
+    const baseAngle = target
+      ? Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y)
+      : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
+
+    const count = lvl >= 8 ? 4 : lvl >= 5 ? 3 : lvl >= 2 ? 2 : 1;
+    const damage = Math.round(20 + (lvl - 1) * 8);
+    const pierce = 4 + Math.floor(lvl * 0.7);
+
+    for (let i = 0; i < count; i++) {
+      const angle = baseAngle + (i - (count - 1) / 2) * 0.16;
+      const proj = this.projectiles.create(
+        this.player.x,
+        this.player.y,
+        'proj_wind_blade'
+      ) as ProjectileEntity;
+      proj.setDepth(12);
+      proj.setRotation(angle);
+      proj.kind = 'wind_blade';
+      proj.damage = damage;
+      proj.pierceLeft = pierce;
+      proj.explosionRadius = 0;
+      proj.knockback = 0;
+      proj.slowMs = 0;
+      proj.expiresAt = this.elapsedMs + 1500;
+      proj.hitIds = new Set();
+      proj.setVelocity(Math.cos(angle) * 660, Math.sin(angle) * 660);
+    }
   }
 
   private triggerChainLightning(lvl: number): void {
@@ -860,7 +1171,22 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.damageEnemy(enemy, proj.damage, 0xf8fafc, true);
+    if (proj.slowMs > 0) {
+      enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + proj.slowMs);
+    }
+    if (proj.knockback > 0) {
+      const resist = enemy.archetype.isBoss ? 0.25 : 1;
+      const angle = Math.atan2(proj.body!.velocity.y, proj.body!.velocity.x);
+      enemy.setVelocity(
+        Math.cos(angle) * proj.knockback * resist,
+        Math.sin(angle) * proj.knockback * resist
+      );
+      enemy.knockbackUntil = Math.max(enemy.knockbackUntil, this.elapsedMs + 160);
+    }
+
+    const hitColor =
+      proj.kind === 'water_wave' ? 0x38bdf8 : proj.kind === 'wind_blade' ? 0x2dd4bf : 0xf8fafc;
+    this.damageEnemy(enemy, proj.damage, hitColor, true);
     proj.pierceLeft -= 1;
     if (proj.pierceLeft <= 0) {
       proj.destroy();
@@ -895,12 +1221,29 @@ export class GameScene extends Phaser.Scene {
     enemy: EnemyEntity,
     amount: number,
     color: number,
-    showNumber: boolean
+    showNumber: boolean,
+    triggerElementals = true
   ): void {
     if (!enemy.active) return;
     enemy.hp -= amount;
     enemy.setTintFill(0xffffff);
     enemy.hitFlashUntil = this.elapsedMs + 85;
+
+    if (triggerElementals) {
+      if (this.stats.elements.includes('fogo')) {
+        enemy.burnUntil = this.elapsedMs + 3000;
+        if (enemy.nextBurnTickMs <= this.elapsedMs) {
+          enemy.nextBurnTickMs = this.elapsedMs + 500;
+        }
+      }
+      if (
+        this.stats.elements.includes('raio') &&
+        !enemy.archetype.isBoss &&
+        Math.random() < 0.18
+      ) {
+        enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 500);
+      }
+    }
 
     if (showNumber) {
       this.spawnDamageNumber(enemy.x, enemy.y - 12, amount, color);
@@ -986,12 +1329,18 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const prevRank = this.stats.rank;
     const levelsGained = addXp(this.stats, item.value);
     item.destroy();
 
+    if (this.stats.rank !== prevRank) {
+      const rankInfo = RANK_BY_ID[this.stats.rank];
+      this.showBanner(`PATENTE PROMOVIDA: ${rankInfo.label.toUpperCase()}!`, rankInfo.color);
+    }
+
     if (levelsGained > 0) {
       this.pendingLevelUps += levelsGained;
-      this.openNextLevelUp();
+      this.openNextProgressionModal();
     }
   }
 
@@ -1005,30 +1354,63 @@ export class GameScene extends Phaser.Scene {
     if (!enemy.active) return;
 
     this.invulnUntilMs = this.elapsedMs + PLAYER_BASE.invulnAfterHitMs;
-    this.stats.hp = Math.max(0, this.stats.hp - enemy.archetype.damage);
+
+    // Terra — Pele de Rocha: -18% dano recebido + escudo absorvedor
+    let incoming = enemy.archetype.damage;
+    if (this.stats.elements.includes('terra')) {
+      incoming = Math.max(1, Math.round(incoming * 0.82));
+      this.nextEarthShieldMs = this.elapsedMs + PLAYER_BASE.earthShieldRechargeMs;
+      if (this.stats.shield > 0) {
+        const absorbed = Math.min(this.stats.shield, incoming);
+        this.stats.shield -= absorbed;
+        incoming -= absorbed;
+      }
+    }
+
+    this.stats.hp = Math.max(0, this.stats.hp - incoming);
     this.cameras.main.shake(110, 0.006);
-    this.spawnDamageNumber(this.player.x, this.player.y - 22, enemy.archetype.damage, 0xef4444);
+    this.spawnDamageNumber(
+      this.player.x,
+      this.player.y - 22,
+      incoming > 0 ? incoming : 0,
+      incoming > 0 ? 0xef4444 : 0xd97706
+    );
 
     if (this.stats.hp <= 0) {
       this.triggerGameOver();
     }
   }
 
-  private openNextLevelUp(): void {
-    if (this.phase !== 'playing' && this.phase !== 'levelup') return;
-    if (this.pendingLevelUps <= 0) return;
+  private openNextProgressionModal(): void {
+    if (this.phase !== 'playing' && this.phase !== 'levelup' && this.phase !== 'element_choice') {
+      return;
+    }
+
+    if (getPendingElementChoices(this.stats) > 0) {
+      const elementOptions = getAvailableElementChoices(this.stats);
+      if (elementOptions.length > 0) {
+        this.phase = 'element_choice';
+        this.physics.world.pause();
+        this.player.setVelocity(0, 0);
+        this.currentElementOptions = elementOptions;
+        this.refreshHud();
+        this.showElementChoiceOverlay(elementOptions);
+        return;
+      }
+    }
+
+    if (this.pendingLevelUps <= 0) {
+      this.phase = 'playing';
+      this.physics.world.resume();
+      this.refreshHud();
+      return;
+    }
 
     this.pendingLevelUps -= 1;
-    const options = rollUpgradeOptions(this.skills, 3);
+    const options = rollUpgradeOptions(this.skills, this.stats, 3);
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
-      if (this.pendingLevelUps > 0) {
-        this.openNextLevelUp();
-      } else {
-        this.phase = 'playing';
-        this.physics.world.resume();
-        this.refreshHud();
-      }
+      this.openNextProgressionModal();
       return;
     }
 
@@ -1040,20 +1422,28 @@ export class GameScene extends Phaser.Scene {
     this.showLevelUpOverlay(options);
   }
 
+  private selectElement(el: ElementDefinition): void {
+    chooseElement(this.skills, this.stats, el.id);
+    this.currentElementOptions = [];
+    this.clearOverlay();
+
+    if (this.stats.elements.length === 2) {
+      const fusion = getDualFusionName(this.stats.elements[0], this.stats.elements[1]);
+      if (fusion) {
+        this.showBanner(`FUSÃO DUPLA DESBLOQUEADA: ${fusion.toUpperCase()}!`, '#facc15');
+      }
+    } else {
+      this.showBanner(`ELEMENTO ${el.name.toUpperCase()} — ${el.passiveName.toUpperCase()}!`, el.hex);
+    }
+
+    this.openNextProgressionModal();
+  }
+
   private selectUpgrade(option: UpgradeOption): void {
     applyUpgrade(this.skills, this.stats, option.id);
     this.currentUpgradeOptions = [];
     this.clearOverlay();
-
-    if (this.pendingLevelUps > 0) {
-      this.refreshHud();
-      this.openNextLevelUp();
-      return;
-    }
-
-    this.phase = 'playing';
-    this.physics.world.resume();
-    this.refreshHud();
+    this.openNextProgressionModal();
   }
 
   private triggerGameOver(): void {
@@ -1099,16 +1489,30 @@ export class GameScene extends Phaser.Scene {
 
     const hpRatio = Phaser.Math.Clamp(this.stats.hp / this.stats.maxHp, 0, 1);
     this.hpBarFill.width = this.hpBarMaxW * hpRatio;
-    this.hpText.setText(`${Math.ceil(this.stats.hp)} / ${this.stats.maxHp}`);
-    this.levelText.setText(`LVL ${this.stats.level}`);
+    const shieldStr = this.stats.shield > 0 ? ` (+${Math.ceil(this.stats.shield)})` : '';
+    this.hpText.setText(`${Math.ceil(this.stats.hp)}/${this.stats.maxHp}${shieldStr}`);
+
+    const rankInfo = RANK_BY_ID[this.stats.rank];
+    this.levelText.setColor(rankInfo.color);
+    this.levelText.setText(`${rankInfo.label.toUpperCase()} • LVL ${this.stats.level}`);
     this.timerText.setText(formatTime(this.elapsedMs / 1000));
     this.killsText.setText(`KILLS: ${this.stats.kills}`);
 
-    const activeLines: string[] = [`Kunai Nv.${this.skills.kunai}`];
+    const usedSlots = countActiveJutsus(this.skills);
+    const maxSlots = getMaxJutsuSlots(this.stats.rank);
+    const activeLines: string[] = [`Jutsus ${usedSlots}/${maxSlots}`, `Kunai Nv.${this.skills.kunai}`];
+    if (this.stats.elements.length > 0) {
+      const elNames = this.stats.elements.map((e) => ELEMENT_BY_ID[e].name).join('+');
+      activeLines.push(`Elem: ${elNames}`);
+    }
     if (this.skills.taijutsu_kick > 0) activeLines.push(`Taijutsu Nv.${this.skills.taijutsu_kick}`);
     if (this.skills.genjutsu_aura > 0) activeLines.push(`Genjutsu Nv.${this.skills.genjutsu_aura}`);
+    if (this.skills.ninjutsu_clone > 0) activeLines.push(`Clone Nv.${this.skills.ninjutsu_clone}`);
     if (this.skills.ninjutsu_fireball > 0) activeLines.push(`Fogo Nv.${this.skills.ninjutsu_fireball}`);
+    if (this.skills.ninjutsu_water_wave > 0) activeLines.push(`Água Nv.${this.skills.ninjutsu_water_wave}`);
+    if (this.skills.ninjutsu_earth_spikes > 0) activeLines.push(`Terra Nv.${this.skills.ninjutsu_earth_spikes}`);
     if (this.skills.ninjutsu_lightning > 0) activeLines.push(`Raio Nv.${this.skills.ninjutsu_lightning}`);
+    if (this.skills.ninjutsu_wind_blade > 0) activeLines.push(`Vento Nv.${this.skills.ninjutsu_wind_blade}`);
     this.skillsHudText.setText(activeLines.join('  •  '));
 
     const remainingDodge = Math.max(0, this.dodgeReadyAtMs - this.elapsedMs);
@@ -1193,6 +1597,89 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.registerOverlay([backdrop, title, subtitle, controls, btnBg, btnText, recordText]);
+  }
+
+  private showElementChoiceOverlay(options: ElementDefinition[]): void {
+    this.clearOverlay();
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const rankInfo = RANK_BY_ID[this.stats.rank];
+
+    const headerY = Math.max(22, Math.min(48, Math.round(h * 0.09)));
+    const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x090d14, 0.84);
+    const header = this.add
+      .text(
+        w / 2,
+        headerY,
+        `PATENTE ${rankInfo.label.toUpperCase()} — ESCOLHA SEU ${this.stats.elements.length + 1}º ELEMENTO`,
+        {
+          fontSize: Math.min(20, Math.max(13, Math.round(w * 0.032))) + 'px',
+          fontStyle: 'bold',
+          color: rankInfo.color,
+        }
+      )
+      .setOrigin(0.5);
+
+    this.registerOverlay([backdrop, header]);
+
+    const top = headerY + 26;
+    const bottom = h - 14;
+    const availH = Math.max(120, bottom - top);
+    const vertical = w < 720 && availH >= options.length * 64;
+    const gap = vertical ? 8 : 10;
+
+    const cardW = vertical
+      ? Math.min(380, w - 28)
+      : Math.min(185, Math.floor((w - 28 - gap * (options.length - 1)) / options.length));
+    const cardH = vertical
+      ? Math.max(58, Math.min(92, Math.floor((availH - gap * (options.length - 1)) / options.length)))
+      : Math.min(210, availH);
+
+    const compact = cardH < 95 || cardW < 165;
+    const totalStackH = options.length * cardH + (options.length - 1) * gap;
+    const stackStartY = top + Math.max(0, (availH - totalStackH) / 2) + cardH / 2;
+
+    options.forEach((el, i) => {
+      const cx = vertical ? w / 2 : w / 2 + (i - (options.length - 1) / 2) * (cardW + gap);
+      const cy = vertical ? stackStartY + i * (cardH + gap) : top + availH / 2;
+
+      const card = this.add
+        .rectangle(cx, cy, cardW, cardH, 0x131b2b, 0.97)
+        .setStrokeStyle(2.5, el.color, 0.95)
+        .setInteractive({ useHandCursor: true });
+
+      const pad = compact ? 8 : 12;
+      const contentW = Math.max(80, cardW - pad * 2);
+      const badge = this.add.text(
+        cx - cardW / 2 + pad,
+        cy - cardH / 2 + (compact ? 6 : 10),
+        `[${i + 1}] ${el.name.toUpperCase()} • ${el.passiveName}`,
+        {
+          fontSize: compact ? '10px' : '11px',
+          fontStyle: 'bold',
+          color: el.hex,
+          wordWrap: { width: contentW, useAdvancedWrap: true },
+        }
+      );
+
+      const desc = this.add.text(
+        cx - cardW / 2 + pad,
+        badge.y + badge.height + (compact ? 3 : 7),
+        el.passiveDescription,
+        {
+          fontSize: compact ? '10px' : '12px',
+          color: '#cbd5e1',
+          wordWrap: { width: contentW, useAdvancedWrap: true },
+          lineSpacing: compact ? 1 : 3,
+        }
+      );
+
+      card.on('pointerover', () => card.setFillStyle(0x1e293b, 1));
+      card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.97));
+      card.on('pointerdown', () => this.selectElement(el));
+
+      this.registerOverlay([card, badge, desc]);
+    });
   }
 
   private showLevelUpOverlay(options: UpgradeOption[]): void {

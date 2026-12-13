@@ -1,24 +1,42 @@
 export type SkillSchool = 'armamento' | 'taijutsu' | 'genjutsu' | 'ninjutsu' | 'passiva';
 
+export type ShinobiRankId = 'aprendiz' | 'genin' | 'chunin' | 'jounin' | 'anbu' | 'kage';
+
+export type ElementId = 'fogo' | 'agua' | 'terra' | 'raio' | 'vento';
+
 export type SkillId =
   | 'kunai'
   | 'taijutsu_kick'
   | 'genjutsu_aura'
+  | 'ninjutsu_clone'
   | 'ninjutsu_fireball'
+  | 'ninjutsu_water_wave'
+  | 'ninjutsu_earth_spikes'
   | 'ninjutsu_lightning'
+  | 'ninjutsu_wind_blade'
   | 'passive_vitality'
   | 'passive_shadow_step'
   | 'passive_magnet';
 
-export interface SkillLevels {
-  kunai: number;
-  taijutsu_kick: number;
-  genjutsu_aura: number;
-  ninjutsu_fireball: number;
-  ninjutsu_lightning: number;
-  passive_vitality: number;
-  passive_shadow_step: number;
-  passive_magnet: number;
+export type SkillLevels = Record<SkillId, number>;
+
+export interface RankDefinition {
+  id: ShinobiRankId;
+  label: string;
+  minLevel: number;
+  maxJutsuSlots: number;
+  grantsElementChoice: boolean;
+  color: string;
+}
+
+export interface ElementDefinition {
+  id: ElementId;
+  name: string;
+  passiveName: string;
+  passiveDescription: string;
+  color: number;
+  hex: string;
+  signatureSkill: SkillId;
 }
 
 export interface UpgradeOption {
@@ -30,15 +48,20 @@ export interface UpgradeOption {
   maxLevel: number;
   nextLevel: number;
   description: string;
+  element?: ElementId;
 }
 
 export interface PlayerStats {
   maxHp: number;
   hp: number;
+  shield: number;
+  maxShield: number;
   moveSpeed: number;
   pickupRadius: number;
   dodgeCooldownMs: number;
   level: number;
+  rank: ShinobiRankId;
+  elements: ElementId[];
   xp: number;
   xpToNext: number;
   kills: number;
