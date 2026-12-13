@@ -149,6 +149,23 @@ export class GameScene extends Phaser.Scene {
   private cloneSprites: Phaser.GameObjects.Image[] = [];
   private toadSprite: Phaser.GameObjects.Image | null = null;
   private serpentSprite: Phaser.GameObjects.Image | null = null;
+  private armedLogs: Array<{
+    sprite: Phaser.GameObjects.Image;
+    detonateAtMs: number;
+    radius: number;
+    damage: number;
+  }> = [];
+  private activeToadLeap: {
+    startX: number;
+    startY: number;
+    targetX: number;
+    targetY: number;
+    startMs: number;
+    endMs: number;
+    radius: number;
+    damage: number;
+    isSage: boolean;
+  } | null = null;
 
   // Dynamic events & rare conditions
   private runSeed: number | null = null;
@@ -612,6 +629,11 @@ export class GameScene extends Phaser.Scene {
       this.serpentSprite.destroy();
       this.serpentSprite = null;
     }
+    for (const log of this.armedLogs) {
+      if (log.sprite.active) log.sprite.destroy();
+    }
+    this.armedLogs = [];
+    this.activeToadLeap = null;
   }
 
   update(_time: number, delta: number): void {
@@ -779,19 +801,15 @@ export class GameScene extends Phaser.Scene {
     const startX = this.player.x;
     const startY = this.player.y;
 
-    // Substituição com Selo Explosivo
+    // Substituição com Selo Explosivo (controlado por elapsedMs para pausar em modais)
     if (this.skills.special_substitution > 0) {
       const subLvl = this.skills.special_substitution;
       const log = this.add.image(startX, startY, 'fx_log_bomb').setDepth(11);
-      this.time.delayedCall(420, () => {
-        if (!log.active) return;
-        const lx = log.x;
-        const ly = log.y;
-        log.destroy();
-        if (this.phase !== 'playing') return;
-        const radius = 82 + (subLvl - 1) * 14;
-        const dmg = Math.round(30 + (subLvl - 1) * 12);
-        this.detonateFireball(lx, ly, radius, dmg);
+      this.armedLogs.push({
+        sprite: log,
+        detonateAtMs: this.elapsedMs + 420,
+        radius: 82 + (subLvl - 1) * 14,
+        damage: Math.round(30 + (subLvl - 1) * 12),
       });
     }
 
@@ -1166,6 +1184,22 @@ export class GameScene extends Phaser.Scene {
   private updateSkills(): void {
     const cdMult = this.getSkillCooldownMult();
 
+    // Processa troncos explosivos armados no tempo da run (elapsedMs)
+    if (this.armedLogs.length > 0) {
+      const remaining: typeof this.armedLogs = [];
+      for (const item of this.armedLogs) {
+        if (this.elapsedMs >= item.detonateAtMs) {
+          const lx = item.sprite.x;
+          const ly = item.sprite.y;
+          if (item.sprite.active) item.sprite.destroy();
+          this.detonateFireball(lx, ly, item.radius, item.damage);
+        } else {
+          remaining.push(item);
+        }
+      }
+      this.armedLogs = remaining;
+    }
+
     // 1. Arma Base: Kunai Veloz (Nv. 1..10)
     if (this.elapsedMs >= this.nextKunaiMs) {
       const lvl = this.skills.kunai;
@@ -1290,31 +1324,28 @@ export class GameScene extends Phaser.Scene {
     this.toadSprite.setScale(isSage ? 1.35 : 0.95 + lvl * 0.03);
     if (isSage) this.toadSprite.setTint(0xfde047);
 
-    if (this.elapsedMs < this.nextToadLeapMs) return;
-    const cooldown = Math.round(Math.max(850, 1850 - (lvl - 1) * 105) * cdMult);
-    this.nextToadLeapMs = this.elapsedMs + cooldown;
-
-    const target = this.findNearestEnemy(Math.round(520 * this.getRangeMult()));
-    const tx = target ? target.x : this.player.x + Phaser.Math.Between(-90, 90);
-    const ty = target ? target.y : this.player.y + Phaser.Math.Between(-90, 90);
-
-    this.tweens.add({
-      targets: this.toadSprite,
-      x: tx,
-      y: ty,
-      duration: 240,
-      ease: 'Quad.easeOut',
-      onComplete: () => {
-        if (this.phase !== 'playing') return;
-        const radius = isSage ? 135 : 74 + (lvl - 1) * 7;
-        const dmg = Math.round((26 + (lvl - 1) * 9) * (isSage ? 1.25 : 1));
+    // Avança salto em andamento usando tempo da run (elapsedMs) para não cancelar em modais
+    if (this.activeToadLeap) {
+      const leap = this.activeToadLeap;
+      const t = Phaser.Math.Clamp(
+        (this.elapsedMs - leap.startMs) / Math.max(1, leap.endMs - leap.startMs),
+        0,
+        1
+      );
+      const eased = 1 - (1 - t) * (1 - t);
+      this.toadSprite.setPosition(
+        Phaser.Math.Linear(leap.startX, leap.targetX, eased),
+        Phaser.Math.Linear(leap.startY, leap.targetY, eased)
+      );
+      if (t >= 1) {
+        this.activeToadLeap = null;
         const slam = this.add
-          .circle(tx, ty, 16, isSage ? 0xfacc15 : 0x10b981, 0.35)
-          .setStrokeStyle(3, isSage ? 0xfef08a : 0x6ee7b7, 0.95)
+          .circle(leap.targetX, leap.targetY, 16, leap.isSage ? 0xfacc15 : 0x10b981, 0.35)
+          .setStrokeStyle(3, leap.isSage ? 0xfef08a : 0x6ee7b7, 0.95)
           .setDepth(11);
         this.tweens.add({
           targets: slam,
-          scale: radius / 16,
+          scale: leap.radius / 16,
           alpha: 0,
           duration: 240,
           onComplete: () => slam.destroy(),
@@ -1322,14 +1353,35 @@ export class GameScene extends Phaser.Scene {
         this.enemies.children.each((obj) => {
           const enemy = obj as EnemyEntity;
           if (!enemy.active) return true;
-          const d = Phaser.Math.Distance.Between(tx, ty, enemy.x, enemy.y);
-          if (d <= radius + enemy.archetype.radius) {
-            this.damageEnemy(enemy, dmg, isSage ? 0xfacc15 : 0x34d399, true);
+          const d = Phaser.Math.Distance.Between(leap.targetX, leap.targetY, enemy.x, enemy.y);
+          if (d <= leap.radius + enemy.archetype.radius) {
+            this.damageEnemy(enemy, leap.damage, leap.isSage ? 0xfacc15 : 0x34d399, true);
           }
           return true;
         });
-      },
-    });
+      }
+      return;
+    }
+
+    if (this.elapsedMs < this.nextToadLeapMs) return;
+    const cooldown = Math.round(Math.max(850, 1850 - (lvl - 1) * 105) * cdMult);
+    this.nextToadLeapMs = this.elapsedMs + cooldown;
+
+    const target = this.findNearestEnemy(Math.round(520 * this.getRangeMult()));
+    const tx = target ? target.x : this.player.x + Math.round((this.rng() * 2 - 1) * 90);
+    const ty = target ? target.y : this.player.y + Math.round((this.rng() * 2 - 1) * 90);
+
+    this.activeToadLeap = {
+      startX: this.toadSprite.x,
+      startY: this.toadSprite.y,
+      targetX: tx,
+      targetY: ty,
+      startMs: this.elapsedMs,
+      endMs: this.elapsedMs + 240,
+      radius: isSage ? 135 : 74 + (lvl - 1) * 7,
+      damage: Math.round((26 + (lvl - 1) * 9) * (isSage ? 1.25 : 1)),
+      isSage,
+    };
   }
 
   private updateSummonSerpent(lvl: number, cdMult: number): void {
