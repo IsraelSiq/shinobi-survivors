@@ -1712,7 +1712,7 @@ export class GameScene extends Phaser.Scene {
             target.paleMoonAccumDmg = 0;
             const burstDmg = Math.max(burst.minDamage, Math.round(accumulated * 1.3));
             this.spawnFusionBlast(target.x, target.y, 64, 0xa855f7, 0xe9d5ff);
-            this.damageEnemy(target, burstDmg, 0xe9d5ff, true);
+            this.damageEnemy(target, burstDmg, 0xe9d5ff, true, false);
           }
         } else {
           remainingMoon.push(burst);
@@ -3347,7 +3347,7 @@ export class GameScene extends Phaser.Scene {
 
     enemy.hp -= finalAmount;
     if (enemy.paleMoonUntilMs && this.elapsedMs < enemy.paleMoonUntilMs) {
-      enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + finalAmount;
+      enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + amount;
     }
     if (grantUltimateCharge && !this.isFiringUltimate) {
       addUltimateChargeFromDamage(this.stats, finalAmount);
