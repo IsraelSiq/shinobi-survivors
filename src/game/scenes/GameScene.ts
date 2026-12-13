@@ -756,7 +756,7 @@ export class GameScene extends Phaser.Scene {
           if (!enemy.active) return true;
           const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
           if (dist <= radius + enemy.archetype.radius) {
-            enemy.slowUntil = this.elapsedMs + 650;
+            enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 650);
             this.damageEnemy(enemy, tickDamage, 0xc084fc, false);
           }
           return true;
