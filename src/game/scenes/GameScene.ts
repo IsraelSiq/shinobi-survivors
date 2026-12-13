@@ -205,6 +205,7 @@ export class GameScene extends Phaser.Scene {
     TRIPLE_FUSION_SKILL_IDS.map((id) => [id, 1500])
   ) as Record<TripleFusionSkillId, number>;
   private pendingGuaranteedAnbu = false;
+  private pendingGuaranteedTriple = false;
   private groundZones: GroundZone[] = [];
   private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
   private isFiringUltimate = false;
@@ -730,6 +731,7 @@ export class GameScene extends Phaser.Scene {
       this.nextTripleFusionMs[id] = 1500;
     }
     this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedTriple = false;
     this.isFiringUltimate = false;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
@@ -944,6 +946,7 @@ export class GameScene extends Phaser.Scene {
         if (matchingDual) this.skills[matchingDual] = 5;
       }
       if (!hasAnyTripleFusion(this.skills)) {
+        this.pendingGuaranteedTriple = true;
         this.pendingLevelUps = Math.max(this.pendingLevelUps, 1);
       }
       this.showBanner('DEBUG: KAGE NV.60 + FUSÃO TRIPLA LIBERADA!', '#facc15');
@@ -3574,9 +3577,12 @@ export class GameScene extends Phaser.Scene {
 
     this.pendingLevelUps -= 1;
     const guaranteeAnbu = this.pendingGuaranteedAnbu;
+    const guaranteeTriple = this.pendingGuaranteedTriple;
     this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedTriple = false;
     const options = rollUpgradeOptions(this.skills, this.stats, 3, this.rng, {
       guaranteeAnbuTier: guaranteeAnbu,
+      guaranteeTripleFusion: guaranteeTriple,
     });
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
