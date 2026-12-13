@@ -89,6 +89,8 @@ export class GameScene extends Phaser.Scene {
 
   // HUD & overlays (camera-fixed directly on scene so hit-testing matches screen coords)
   private xpBarBg!: Phaser.GameObjects.Rectangle;
+  private hpBarBg!: Phaser.GameObjects.Rectangle;
+  private hpBarMaxW = 206;
   private hpBarFill!: Phaser.GameObjects.Rectangle;
   private hpText!: Phaser.GameObjects.Text;
   private xpBarFill!: Phaser.GameObjects.Rectangle;
@@ -267,7 +269,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(101);
 
     // HP Bar top-left
-    this.add
+    this.hpBarBg = this.add
       .rectangle(16, 22, 210, 22, 0x1e293b, 0.92)
       .setOrigin(0, 0)
       .setStrokeStyle(1.5, 0x475569)
@@ -375,13 +377,22 @@ export class GameScene extends Phaser.Scene {
   private layoutUi(): void {
     const w = this.scale.width;
     const h = this.scale.height;
+    const narrow = w < 520;
 
     this.xpBarBg.width = w;
-    this.timerText.setPosition(w / 2, 20);
+    this.hpBarMaxW = narrow ? Math.max(110, Math.floor(w * 0.34)) : 206;
+    this.hpBarBg.width = this.hpBarMaxW + 4;
+    this.hpText.setPosition(18 + this.hpBarMaxW / 2, 33);
+    this.skillsHudText.setWordWrapWidth(Math.max(160, w - 32), true);
+
+    this.timerText.setFontSize(narrow ? '18px' : '22px');
+    this.timerText.setPosition(narrow ? Math.max(w / 2, 16 + this.hpBarBg.width + 44) : w / 2, 22);
+    this.killsText.setFontSize(narrow ? '13px' : '15px');
     this.killsText.setPosition(w - 16, 24);
     this.dodgeBtnBg.setPosition(w - 58, h - 62);
     this.dodgeBtnLabel.setPosition(w - 58, h - 62);
 
+    this.refreshHud();
     if (this.phase === 'title') this.showTitleOverlay();
     else if (this.phase === 'levelup') this.showLevelUpOverlay(this.currentUpgradeOptions);
     else if (this.phase === 'gameover') this.showGameOverOverlay();
@@ -1025,6 +1036,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.pause();
     this.player.setVelocity(0, 0);
     this.currentUpgradeOptions = options;
+    this.refreshHud();
     this.showLevelUpOverlay(options);
   }
 
@@ -1054,6 +1066,7 @@ export class GameScene extends Phaser.Scene {
       kills: this.stats.kills,
       level: this.stats.level,
     });
+    this.refreshHud();
     this.showGameOverOverlay();
   }
 
@@ -1085,7 +1098,7 @@ export class GameScene extends Phaser.Scene {
     this.xpBarFill.width = w * xpRatio;
 
     const hpRatio = Phaser.Math.Clamp(this.stats.hp / this.stats.maxHp, 0, 1);
-    this.hpBarFill.width = 206 * hpRatio;
+    this.hpBarFill.width = this.hpBarMaxW * hpRatio;
     this.hpText.setText(`${Math.ceil(this.stats.hp)} / ${this.stats.maxHp}`);
     this.levelText.setText(`LVL ${this.stats.level}`);
     this.timerText.setText(formatTime(this.elapsedMs / 1000));
@@ -1202,7 +1215,7 @@ export class GameScene extends Phaser.Scene {
     const top = headerY + 26;
     const bottom = h - 16;
     const availH = Math.max(120, bottom - top);
-    const vertical = w < 540 && h > w;
+    const vertical = w < 540 && availH >= 248;
     const gap = vertical ? 10 : 14;
 
     const cardW = vertical
@@ -1212,7 +1225,7 @@ export class GameScene extends Phaser.Scene {
       ? Math.max(76, Math.min(116, Math.floor((availH - gap * (options.length - 1)) / options.length)))
       : Math.min(210, availH);
 
-    const compact = cardH < 100;
+    const compact = cardH < 100 || cardW < 185;
     const totalStackH = options.length * cardH + (options.length - 1) * gap;
     const stackStartY = top + Math.max(0, (availH - totalStackH) / 2) + cardH / 2;
 
@@ -1226,6 +1239,7 @@ export class GameScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       const pad = compact ? 10 : 14;
+      const contentW = Math.max(80, cardW - pad * 2);
       const badge = this.add
         .text(cx - cardW / 2 + pad, cy - cardH / 2 + (compact ? 8 : 12), `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
           fontSize: compact ? '10px' : '11px',
@@ -1235,23 +1249,24 @@ export class GameScene extends Phaser.Scene {
 
       const name = this.add.text(
         cx - cardW / 2 + pad,
-        cy - cardH / 2 + (compact ? 23 : 32),
+        badge.y + badge.height + (compact ? 3 : 6),
         `${opt.name}  Nv.${opt.nextLevel}`,
         {
-          fontSize: compact ? '14px' : '16px',
+          fontSize: compact ? '13px' : '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
+          wordWrap: { width: contentW, useAdvancedWrap: true },
         }
       );
 
       const desc = this.add.text(
         cx - cardW / 2 + pad,
-        cy - cardH / 2 + (compact ? 43 : 58),
+        name.y + name.height + (compact ? 4 : 8),
         opt.description,
         {
           fontSize: compact ? '11px' : '13px',
           color: '#cbd5e1',
-          wordWrap: { width: cardW - pad * 2 },
+          wordWrap: { width: contentW, useAdvancedWrap: true },
           lineSpacing: compact ? 1 : 3,
         }
       );
