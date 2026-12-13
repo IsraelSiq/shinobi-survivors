@@ -1,10 +1,8 @@
 {
   "anims": [
     {
-      "key": "shinobi_idle_down",
+      "key": "art_shinobi_idle_down",
       "type": "frame",
-      "frameRate": 5,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -22,13 +20,13 @@
           "key": "art_shinobi",
           "frame": 3
         }
-      ]
+      ],
+      "frameRate": 6,
+      "repeat": -1
     },
     {
-      "key": "shinobi_walk_down",
+      "key": "art_shinobi_run_down",
       "type": "frame",
-      "frameRate": 10,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -54,13 +52,13 @@
           "key": "art_shinobi",
           "frame": 9
         }
-      ]
+      ],
+      "frameRate": 12,
+      "repeat": -1
     },
     {
-      "key": "shinobi_idle_side",
+      "key": "art_shinobi_idle_right",
       "type": "frame",
-      "frameRate": 5,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -78,13 +76,13 @@
           "key": "art_shinobi",
           "frame": 13
         }
-      ]
+      ],
+      "frameRate": 6,
+      "repeat": -1
     },
     {
-      "key": "shinobi_walk_side",
+      "key": "art_shinobi_run_right",
       "type": "frame",
-      "frameRate": 10,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -110,13 +108,13 @@
           "key": "art_shinobi",
           "frame": 19
         }
-      ]
+      ],
+      "frameRate": 12,
+      "repeat": -1
     },
     {
-      "key": "shinobi_idle_up",
+      "key": "art_shinobi_idle_up",
       "type": "frame",
-      "frameRate": 5,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -134,13 +132,13 @@
           "key": "art_shinobi",
           "frame": 23
         }
-      ]
+      ],
+      "frameRate": 6,
+      "repeat": -1
     },
     {
-      "key": "shinobi_walk_up",
+      "key": "art_shinobi_run_up",
       "type": "frame",
-      "frameRate": 10,
-      "repeat": -1,
       "frames": [
         {
           "key": "art_shinobi",
@@ -166,79 +164,561 @@
           "key": "art_shinobi",
           "frame": 29
         }
-      ]
+      ],
+      "frameRate": 12,
+      "repeat": -1
     },
     {
-      "key": "enemy_bandit_walk",
+      "key": "art_enemy_ronin_move",
       "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_ronin",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_ronin",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_ronin",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_kunoichi_move",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_samurai_move",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_samurai",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_archer_move",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_archer",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_archer",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_archer",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_archer",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_stone_fist_monk_move",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_stone_fist_monk",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_stone_fist_monk",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_stone_fist_monk",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_stone_fist_monk",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ghost_drift",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ghost",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_ghost",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_ghost",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_ghost",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_oni_samurai_ready",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 0
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 1
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 2
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 3
+        }
+      ],
       "frameRate": 7,
-      "repeat": -1,
-      "frames": [
-        {
-          "key": "art_enemy_bandit",
-          "frame": 0
-        },
-        {
-          "key": "art_enemy_bandit",
-          "frame": 1
-        },
-        {
-          "key": "art_enemy_bandit",
-          "frame": 2
-        },
-        {
-          "key": "art_enemy_bandit",
-          "frame": 3
-        }
-      ]
+      "repeat": -1
     },
     {
-      "key": "enemy_kunoichi_walk",
+      "key": "art_boss_oni_samurai_attack",
       "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_oni_samurai",
+          "frame": 7
+        }
+      ],
       "frameRate": 10,
-      "repeat": -1,
-      "frames": [
-        {
-          "key": "art_enemy_kunoichi",
-          "frame": 0
-        },
-        {
-          "key": "art_enemy_kunoichi",
-          "frame": 1
-        },
-        {
-          "key": "art_enemy_kunoichi",
-          "frame": 2
-        },
-        {
-          "key": "art_enemy_kunoichi",
-          "frame": 3
-        }
-      ]
+      "repeat": 0
     },
     {
-      "key": "enemy_samurai_walk",
+      "key": "art_boss_genjutsu_master_float",
       "type": "frame",
-      "frameRate": 5,
-      "repeat": -1,
       "frames": [
         {
-          "key": "art_enemy_samurai",
+          "key": "art_boss_genjutsu_master",
           "frame": 0
         },
         {
-          "key": "art_enemy_samurai",
+          "key": "art_boss_genjutsu_master",
           "frame": 1
         },
         {
-          "key": "art_enemy_samurai",
+          "key": "art_boss_genjutsu_master",
           "frame": 2
         },
         {
-          "key": "art_enemy_samurai",
+          "key": "art_boss_genjutsu_master",
           "frame": 3
         }
-      ]
+      ],
+      "frameRate": 7,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_genjutsu_master_cast",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_genjutsu_master",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_genjutsu_master",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_genjutsu_master",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_summon_toad_hop",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_summon_toad",
+          "frame": 0
+        },
+        {
+          "key": "art_summon_toad",
+          "frame": 1
+        },
+        {
+          "key": "art_summon_toad",
+          "frame": 2
+        },
+        {
+          "key": "art_summon_toad",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_summon_crow_fly",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_summon_crow",
+          "frame": 0
+        },
+        {
+          "key": "art_summon_crow",
+          "frame": 1
+        },
+        {
+          "key": "art_summon_crow",
+          "frame": 2
+        },
+        {
+          "key": "art_summon_crow",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_summon_wolf_run",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_summon_wolf",
+          "frame": 0
+        },
+        {
+          "key": "art_summon_wolf",
+          "frame": 1
+        },
+        {
+          "key": "art_summon_wolf",
+          "frame": 2
+        },
+        {
+          "key": "art_summon_wolf",
+          "frame": 3
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_vfx_fireball_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_fireball",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_fireball",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_fireball",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_fireball",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_explosion_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_explosion",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_explosion",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_explosion",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_explosion",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_water_wave_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_water_wave",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_water_wave",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_water_wave",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_water_wave",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_earth_spikes_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_earth_spikes",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_earth_spikes",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_earth_spikes",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_earth_spikes",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_lightning_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_lightning",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_lightning",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_lightning",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_lightning",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_wind_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_wind",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_wind",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_wind",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_wind",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_slash_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_slash",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_slash",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_slash",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_slash",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_genjutsu_spiral_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_genjutsu_spiral",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_genjutsu_spiral",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_genjutsu_spiral",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_genjutsu_spiral",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_smoke_puff_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_smoke_puff",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_smoke_puff",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_smoke_puff",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_smoke_puff",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_vfx_summon_circle_play",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_vfx_summon_circle",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_summon_circle",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_summon_circle",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_summon_circle",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
     }
   ]
 }
