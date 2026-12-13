@@ -93,6 +93,96 @@
       },
       {
         "type": "spritesheet",
+        "key": "art_enemy_ronin_full",
+        "url": "assets/characters/enemies/enemy_ronin_full.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "endFrame": 29
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_archer_full",
+        "url": "assets/characters/enemies/enemy_archer_full.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "endFrame": 11
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_stone_fist_monk_full",
+        "url": "assets/characters/enemies/enemy_stone_fist_monk_full.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "endFrame": 11
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_ghost_full",
+        "url": "assets/characters/enemies/enemy_ghost_full.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "endFrame": 11
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_crow_full",
+        "url": "assets/characters/enemies/enemy_crow_full.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96,
+          "endFrame": 11
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_oni_samurai_full",
+        "url": "assets/characters/enemies/boss_oni_samurai_full.png",
+        "frameConfig": {
+          "frameWidth": 176,
+          "frameHeight": 176,
+          "endFrame": 15
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_genjutsu_master_full",
+        "url": "assets/characters/enemies/boss_genjutsu_master_full.png",
+        "frameConfig": {
+          "frameWidth": 176,
+          "frameHeight": 176,
+          "endFrame": 15
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_tailed_beast_full",
+        "url": "assets/characters/enemies/boss_tailed_beast_full.png",
+        "frameConfig": {
+          "frameWidth": 224,
+          "frameHeight": 224,
+          "endFrame": 15
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_boss_ten_tails_beast_full",
+        "url": "assets/characters/enemies/boss_ten_tails_beast_full.png",
+        "frameConfig": {
+          "frameWidth": 256,
+          "frameHeight": 256,
+          "endFrame": 15
+        }
+      },
+      {
+        "type": "spritesheet",
         "key": "art_summon_toad",
         "url": "assets/characters/summon_toad.png",
         "frameConfig": {

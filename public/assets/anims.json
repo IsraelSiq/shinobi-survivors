@@ -409,6 +409,894 @@
       "repeat": 0
     },
     {
+      "key": "art_enemy_ronin_idle_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ronin_walk_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 4
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 5
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 6
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 7
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 8
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 9
+        }
+      ],
+      "frameRate": 10,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ronin_idle_right",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 10
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 11
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 12
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 13
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ronin_walk_right",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 14
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 15
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 16
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 17
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 18
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 19
+        }
+      ],
+      "frameRate": 10,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ronin_idle_up",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 20
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 21
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 22
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 23
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ronin_walk_up",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 24
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 25
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 26
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 27
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 28
+        },
+        {
+          "key": "art_enemy_ronin_full",
+          "frame": 29
+        }
+      ],
+      "frameRate": 10,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_archer_idle_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_archer_walk_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 4
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 5
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 6
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_archer_attack_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 8
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 9
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 10
+        },
+        {
+          "key": "art_enemy_archer_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_enemy_stone_fist_monk_idle_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_stone_fist_monk_walk_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 4
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 5
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 6
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_stone_fist_monk_attack_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 8
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 9
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 10
+        },
+        {
+          "key": "art_enemy_stone_fist_monk_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_enemy_ghost_idle_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ghost_walk_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 4
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 5
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 6
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_ghost_attack_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 8
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 9
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 10
+        },
+        {
+          "key": "art_enemy_ghost_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_enemy_crow_idle_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_crow_walk_down",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 4
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 5
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 6
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": -1
+    },
+    {
+      "key": "art_enemy_crow_special",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 8
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 9
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 10
+        },
+        {
+          "key": "art_enemy_crow_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_oni_samurai_idle",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 0
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 1
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 2
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 7,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_oni_samurai_attack_sword",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_oni_samurai_special_slam",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 8
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 9
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 10
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_oni_samurai_hit",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 12
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_oni_samurai_death",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 12
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 13
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 14
+        },
+        {
+          "key": "art_boss_oni_samurai_full",
+          "frame": 15
+        }
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_genjutsu_master_idle",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 0
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 1
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 2
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 7,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_genjutsu_master_attack_barrage",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_genjutsu_master_special_teleport",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 8
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 9
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 10
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_genjutsu_master_hit",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 12
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_genjutsu_master_death",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 12
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 13
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 14
+        },
+        {
+          "key": "art_boss_genjutsu_master_full",
+          "frame": 15
+        }
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_tailed_beast_idle",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 0
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 1
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 2
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 7,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_tailed_beast_attack_claw",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_tailed_beast_special_blast",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 8
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 9
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 10
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_tailed_beast_hit",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 12
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_tailed_beast_death",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 12
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 13
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 14
+        },
+        {
+          "key": "art_boss_tailed_beast_full",
+          "frame": 15
+        }
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_ten_tails_beast_idle",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 0
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 1
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 2
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 3
+        }
+      ],
+      "frameRate": 7,
+      "repeat": -1
+    },
+    {
+      "key": "art_boss_ten_tails_beast_attack_slam",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 4
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 5
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 6
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 7
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_ten_tails_beast_special_beam",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 8
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 9
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 10
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 11
+        }
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_ten_tails_beast_hit",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 12
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
+    },
+    {
+      "key": "art_boss_ten_tails_beast_death",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 12
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 13
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 14
+        },
+        {
+          "key": "art_boss_ten_tails_beast_full",
+          "frame": 15
+        }
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    },
+    {
       "key": "art_summon_toad_hop",
       "type": "frame",
       "frames": [
