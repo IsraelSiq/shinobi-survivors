@@ -151,6 +151,7 @@ export class GameScene extends Phaser.Scene {
   private serpentSprite: Phaser.GameObjects.Image | null = null;
 
   // Dynamic events & rare conditions
+  private runSeed: number | null = null;
   private rng: () => number = Math.random;
   private debugEnabled = false;
   private debugGodMode = false;
@@ -200,8 +201,10 @@ export class GameScene extends Phaser.Scene {
     const params = new URLSearchParams(window.location.search);
     const seedParam = params.get('seed');
     if (seedParam !== null && seedParam.trim() !== '' && !Number.isNaN(Number(seedParam))) {
-      this.rng = createSeededRng(Number(seedParam));
+      this.runSeed = Number(seedParam);
+      this.rng = createSeededRng(this.runSeed);
     } else {
+      this.runSeed = null;
       this.rng = Math.random;
     }
     this.debugEnabled = params.get('debug') === '1';
@@ -541,6 +544,7 @@ export class GameScene extends Phaser.Scene {
   private startNewRun(): void {
     this.clearEntities();
     this.clearOverlay();
+    this.rng = this.runSeed !== null ? createSeededRng(this.runSeed) : Math.random;
 
     this.stats = createInitialPlayerStats();
     this.skills = createInitialSkillLevels();
@@ -861,7 +865,7 @@ export class GameScene extends Phaser.Scene {
     const hpScale = 1 + sec / 95;
 
     for (let i = 0; i < packSize; i++) {
-      const roll = Math.random();
+      const roll = this.rng();
       let archetype = ENEMY_ARCHETYPES.bandit;
       if (sec > 35 && roll < 0.24) archetype = ENEMY_ARCHETYPES.samurai;
       else if (sec > 15 && roll < 0.52) archetype = ENEMY_ARCHETYPES.kunoichi;
@@ -1061,7 +1065,7 @@ export class GameScene extends Phaser.Scene {
   private spawnEnemy(archetype: EnemyArchetype, hpScale: number): EnemyEntity {
     const cam = this.cameras.main;
     const spawnDist = Math.max(cam.width, cam.height) * 0.56 + 70;
-    const angle = Math.random() * Math.PI * 2;
+    const angle = this.rng() * Math.PI * 2;
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 40, WORLD_SIZE - 40);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * spawnDist, 40, WORLD_SIZE - 40);
 
