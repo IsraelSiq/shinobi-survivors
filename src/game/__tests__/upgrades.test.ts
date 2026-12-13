@@ -16,15 +16,22 @@ describe('upgrades & progression', () => {
     expect(xpForLevel(5)).toBeGreaterThan(xpForLevel(2));
   });
 
-  it('levels up and carries overflow XP', () => {
+  it('levels up and carries overflow XP, including multi-level boss orbs', () => {
     const stats = createInitialPlayerStats();
     const threshold = stats.xpToNext;
-    expect(addXp(stats, threshold - 5)).toBe(false);
+    expect(addXp(stats, threshold - 5)).toBe(0);
     expect(stats.level).toBe(1);
 
-    expect(addXp(stats, 12)).toBe(true);
+    expect(addXp(stats, 12)).toBe(1);
     expect(stats.level).toBe(2);
     expect(stats.xp).toBe(7);
+
+    // Boss orb (140 XP) at level 1 should grant multiple levels immediately
+    const fresh = createInitialPlayerStats();
+    const gained = addXp(fresh, 140);
+    expect(gained).toBeGreaterThanOrEqual(2);
+    expect(fresh.level).toBe(1 + gained);
+    expect(fresh.xp).toBeLessThan(fresh.xpToNext);
   });
 
   it('rolls distinct upgrade options and excludes maxed skills', () => {

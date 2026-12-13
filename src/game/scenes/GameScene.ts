@@ -101,6 +101,7 @@ export class GameScene extends Phaser.Scene {
 
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
+  private pendingLevelUps = 0;
 
   constructor() {
     super('GameScene');
@@ -403,6 +404,7 @@ export class GameScene extends Phaser.Scene {
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
     this.dodgeEndAtMs = 0;
+    this.pendingLevelUps = 0;
     this.joyPointerId = null;
     this.joyVector.set(0, 0);
     this.joyBase.setVisible(false);
@@ -973,11 +975,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const leveledUp = addXp(this.stats, item.value);
+    const levelsGained = addXp(this.stats, item.value);
     item.destroy();
 
-    if (leveledUp) {
-      this.triggerLevelUp();
+    if (levelsGained > 0) {
+      this.pendingLevelUps += levelsGained;
+      this.openNextLevelUp();
     }
   }
 
@@ -1000,11 +1003,21 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private triggerLevelUp(): void {
-    if (this.phase !== 'playing') return;
+  private openNextLevelUp(): void {
+    if (this.phase !== 'playing' && this.phase !== 'levelup') return;
+    if (this.pendingLevelUps <= 0) return;
+
+    this.pendingLevelUps -= 1;
     const options = rollUpgradeOptions(this.skills, 3);
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
+      if (this.pendingLevelUps > 0) {
+        this.openNextLevelUp();
+      } else {
+        this.phase = 'playing';
+        this.physics.world.resume();
+        this.refreshHud();
+      }
       return;
     }
 
@@ -1019,6 +1032,13 @@ export class GameScene extends Phaser.Scene {
     applyUpgrade(this.skills, this.stats, option.id);
     this.currentUpgradeOptions = [];
     this.clearOverlay();
+
+    if (this.pendingLevelUps > 0) {
+      this.refreshHud();
+      this.openNextLevelUp();
+      return;
+    }
+
     this.phase = 'playing';
     this.physics.world.resume();
     this.refreshHud();

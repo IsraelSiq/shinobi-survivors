@@ -32,15 +32,16 @@ export function xpForLevel(level: number): number {
   return Math.floor(35 + (level - 1) * 22 + Math.pow(level - 1, 1.45) * 10);
 }
 
-export function addXp(stats: PlayerStats, amount: number): boolean {
+export function addXp(stats: PlayerStats, amount: number): number {
   stats.xp += amount;
-  if (stats.xp >= stats.xpToNext) {
+  let levelsGained = 0;
+  while (stats.xp >= stats.xpToNext) {
     stats.xp -= stats.xpToNext;
     stats.level += 1;
     stats.xpToNext = xpForLevel(stats.level);
-    return true;
+    levelsGained += 1;
   }
-  return false;
+  return levelsGained;
 }
 
 export function rollUpgradeOptions(
