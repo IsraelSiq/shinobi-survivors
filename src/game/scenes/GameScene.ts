@@ -1790,7 +1790,7 @@ export class GameScene extends Phaser.Scene {
       case 'fusion_blast': {
         const radius = (isFinal ? 230 : 160) + lvl * 6;
         this.spawnFusionBlast(this.player.x, this.player.y, radius, 0xa16207, 0xfde047);
-        const killedPositions: { x: number; y: number }[] = [];
+        const chainQueue: { x: number; y: number }[] = [];
         this.enemies.children.each((obj) => {
           const enemy = obj as EnemyEntity;
           if (!enemy.active) return true;
@@ -1799,14 +1799,31 @@ export class GameScene extends Phaser.Scene {
             const ex = enemy.x;
             const ey = enemy.y;
             this.damageEnemy(enemy, dmg, 0xfacc15, true);
-            if (!enemy.active) killedPositions.push({ x: ex, y: ey });
+            if (!enemy.active) chainQueue.push({ x: ex, y: ey });
           }
           return true;
         });
-        const chainLimit = isFinal ? 6 : 2;
-        for (const pos of killedPositions.slice(0, chainLimit)) {
+        const maxChains = isFinal ? 12 : 2;
+        let chainCount = 0;
+        while (chainQueue.length > 0 && chainCount < maxChains) {
+          const pos = chainQueue.shift()!;
+          chainCount += 1;
           this.spawnFusionBlast(pos.x, pos.y, 70, 0xca8a04, 0xfef08a);
-          this.hitEnemiesInRadius(pos.x, pos.y, 70, Math.round(dmg * 0.5), 0xfde047);
+          const chainDmg = Math.round(dmg * 0.5);
+          this.enemies.children.each((obj) => {
+            const enemy = obj as EnemyEntity;
+            if (!enemy.active) return true;
+            const d = Phaser.Math.Distance.Between(pos.x, pos.y, enemy.x, enemy.y);
+            if (d <= 70 + enemy.archetype.radius) {
+              const ex = enemy.x;
+              const ey = enemy.y;
+              this.damageEnemy(enemy, chainDmg, 0xfde047, true);
+              if (isFinal && !enemy.active && chainCount + chainQueue.length < maxChains) {
+                chainQueue.push({ x: ex, y: ey });
+              }
+            }
+            return true;
+          });
         }
         break;
       }
