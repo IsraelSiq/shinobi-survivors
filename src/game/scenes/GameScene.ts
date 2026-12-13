@@ -1918,8 +1918,8 @@ export class GameScene extends Phaser.Scene {
           this.pendingMagnetBlasts.push({
             x: px,
             y: py,
-            radius: Math.round(radius * 0.85),
-            damage: Math.round(dmg * 0.85),
+            radius,
+            damage: dmg,
             detonateAtMs: this.elapsedMs + 500,
           });
         }
