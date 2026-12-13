@@ -2382,6 +2382,7 @@ export class GameScene extends Phaser.Scene {
     ) as ProjectileEntity;
     if (fbKey === 'art_vfx_fireball') {
       proj.setRotation(angle);
+      proj.setCircle(12, 28, 8);
       playAnimSafe(proj, 'art_vfx_fireball_play');
     }
     proj.setDepth(12);
@@ -2415,7 +2416,10 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         wwKey
       ) as ProjectileEntity;
-      if (wwKey === 'art_vfx_water_wave') playAnimSafe(proj, 'art_vfx_water_wave_play');
+      if (wwKey === 'art_vfx_water_wave') {
+        proj.setCircle(14, 26, 6);
+        playAnimSafe(proj, 'art_vfx_water_wave_play');
+      }
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.setScale(1 + (lvl - 1) * 0.06);
@@ -2503,7 +2507,10 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         wbKey
       ) as ProjectileEntity;
-      if (wbKey === 'art_vfx_wind') playAnimSafe(proj, 'art_vfx_wind_play');
+      if (wbKey === 'art_vfx_wind') {
+        proj.setCircle(12, 28, 8);
+        playAnimSafe(proj, 'art_vfx_wind_play');
+      }
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.kind = 'wind_blade';
