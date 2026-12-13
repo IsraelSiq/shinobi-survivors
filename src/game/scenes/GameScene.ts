@@ -95,6 +95,8 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   nextPoisonTickMs: number;
   knockbackUntil: number;
   hitFlashUntil: number;
+  paleMoonUntilMs?: number;
+  paleMoonAccumDmg?: number;
   isEventPillar?: boolean;
   isEventRogue?: boolean;
 }
@@ -208,6 +210,7 @@ export class GameScene extends Phaser.Scene {
   private pendingGuaranteedTriple = false;
   private groundZones: GroundZone[] = [];
   private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
+  private pendingPaleMoonBursts: { targets: EnemyEntity[]; detonateAtMs: number; minDamage: number }[] = [];
   private isFiringUltimate = false;
   private cloneSprites: Phaser.GameObjects.Image[] = [];
   private toadSprite: Phaser.GameObjects.Sprite | null = null;
@@ -793,6 +796,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.groundZones = [];
     this.pendingMagnetBlasts = [];
+    this.pendingPaleMoonBursts = [];
   }
 
   update(_time: number, delta: number): void {
@@ -1683,17 +1687,38 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePendingMagnetBlasts(): void {
-    if (this.pendingMagnetBlasts.length === 0) return;
-    const remaining: typeof this.pendingMagnetBlasts = [];
-    for (const blast of this.pendingMagnetBlasts) {
-      if (this.elapsedMs >= blast.detonateAtMs) {
-        this.spawnFusionBlast(blast.x, blast.y, blast.radius, 0x57534e, 0xe7e5e4);
-        this.hitEnemiesInRadius(blast.x, blast.y, blast.radius, blast.damage, 0xd6d3d1);
-      } else {
-        remaining.push(blast);
+    if (this.pendingMagnetBlasts.length > 0) {
+      const remaining: typeof this.pendingMagnetBlasts = [];
+      for (const blast of this.pendingMagnetBlasts) {
+        if (this.elapsedMs >= blast.detonateAtMs) {
+          this.spawnFusionBlast(blast.x, blast.y, blast.radius, 0x57534e, 0xe7e5e4);
+          this.hitEnemiesInRadius(blast.x, blast.y, blast.radius, blast.damage, 0xd6d3d1);
+        } else {
+          remaining.push(blast);
+        }
       }
+      this.pendingMagnetBlasts = remaining;
     }
-    this.pendingMagnetBlasts = remaining;
+
+    if (this.pendingPaleMoonBursts.length > 0) {
+      const remainingMoon: typeof this.pendingPaleMoonBursts = [];
+      for (const burst of this.pendingPaleMoonBursts) {
+        if (this.elapsedMs >= burst.detonateAtMs) {
+          for (const target of burst.targets) {
+            if (!target.active) continue;
+            const accumulated = target.paleMoonAccumDmg ?? 0;
+            target.paleMoonUntilMs = 0;
+            target.paleMoonAccumDmg = 0;
+            const burstDmg = Math.max(burst.minDamage, Math.round(accumulated * 1.3));
+            this.spawnFusionBlast(target.x, target.y, 64, 0xa855f7, 0xe9d5ff);
+            this.damageEnemy(target, burstDmg, 0xe9d5ff, true);
+          }
+        } else {
+          remainingMoon.push(burst);
+        }
+      }
+      this.pendingPaleMoonBursts = remainingMoon;
+    }
   }
 
   private findDensestEnemy(range: number): EnemyEntity | null {
@@ -1851,16 +1876,29 @@ export class GameScene extends Phaser.Scene {
           alpha: 0.85,
         });
         this.spawnFusionBlast(px, py, Math.min(radius, 420), 0xa855f7, 0xe9d5ff);
-        const affected = this.applyAreaHit(px, py, radius, Math.round(dmg * 0.7), 0xc084fc, {
-          stunMs: freezeMs,
+        const frozenTargets: EnemyEntity[] = [];
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active) return true;
+          const d = Phaser.Math.Distance.Between(px, py, enemy.x, enemy.y);
+          if (d <= radius + enemy.archetype.radius) {
+            if (!enemy.archetype.isBoss && !enemy.isEventPillar) {
+              enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + freezeMs);
+            }
+            if (isMarco1) {
+              enemy.paleMoonUntilMs = this.elapsedMs + freezeMs;
+              enemy.paleMoonAccumDmg = 0;
+              frozenTargets.push(enemy);
+            }
+            this.damageEnemy(enemy, Math.round(dmg * 0.7), 0xc084fc, true);
+          }
+          return true;
         });
-        if (isMarco1 && affected > 0) {
-          this.pendingMagnetBlasts.push({
-            x: px,
-            y: py,
-            radius: Math.min(radius, 420),
-            damage: Math.round(dmg * 0.9),
+        if (isMarco1 && frozenTargets.length > 0) {
+          this.pendingPaleMoonBursts.push({
+            targets: frozenTargets,
             detonateAtMs: this.elapsedMs + freezeMs,
+            minDamage: Math.round(dmg * 0.3),
           });
         }
         break;
@@ -3306,6 +3344,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     enemy.hp -= finalAmount;
+    if (enemy.paleMoonUntilMs && this.elapsedMs < enemy.paleMoonUntilMs) {
+      enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + finalAmount;
+    }
     if (grantUltimateCharge && !this.isFiringUltimate) {
       addUltimateChargeFromDamage(this.stats, finalAmount);
     }
