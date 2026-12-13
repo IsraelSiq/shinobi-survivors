@@ -832,6 +832,7 @@ export class GameScene extends Phaser.Scene {
     projObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    if (this.phase !== 'playing') return;
     const proj = projObj as ProjectileEntity;
     const enemy = enemyObj as EnemyEntity;
     if (!proj.active || !enemy.active) return;
@@ -961,6 +962,7 @@ export class GameScene extends Phaser.Scene {
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     pickupObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    if (this.phase !== 'playing') return;
     const item = pickupObj as PickupEntity;
     if (!item.active) return;
 
@@ -983,6 +985,7 @@ export class GameScene extends Phaser.Scene {
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    if (this.phase !== 'playing') return;
     if (this.elapsedMs < this.invulnUntilMs) return;
     const enemy = enemyObj as EnemyEntity;
     if (!enemy.active) return;
@@ -998,6 +1001,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private triggerLevelUp(): void {
+    if (this.phase !== 'playing') return;
     const options = rollUpgradeOptions(this.skills, 3);
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
@@ -1021,6 +1025,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private triggerGameOver(): void {
+    if (this.phase !== 'playing') return;
     this.phase = 'gameover';
     this.physics.world.pause();
     this.player.setVelocity(0, 0);
