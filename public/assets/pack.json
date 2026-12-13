@@ -57,6 +57,33 @@
         "url": "assets/ui/card_frame.png"
       },
       {
+        "type": "spritesheet",
+        "key": "art_tiles_village",
+        "url": "assets/tiles/tiles_village.png",
+        "frameConfig": {
+          "frameWidth": 32,
+          "frameHeight": 32
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_hud",
+        "url": "assets/ui/hud.png",
+        "frameConfig": {
+          "frameWidth": 192,
+          "frameHeight": 40
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_pickups",
+        "url": "assets/icons/pickups.png",
+        "frameConfig": {
+          "frameWidth": 32,
+          "frameHeight": 32
+        }
+      },
+      {
         "type": "json",
         "key": "art_anims",
         "url": "assets/anims.json"
