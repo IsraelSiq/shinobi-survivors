@@ -1,8 +1,25 @@
-export type SkillSchool = 'armamento' | 'taijutsu' | 'genjutsu' | 'ninjutsu' | 'passiva';
+export type SkillSchool =
+  | 'armamento'
+  | 'taijutsu'
+  | 'genjutsu'
+  | 'ninjutsu'
+  | 'passiva'
+  | 'ocular'
+  | 'invocacao'
+  | 'proibido';
 
 export type ShinobiRankId = 'aprendiz' | 'genin' | 'chunin' | 'jounin' | 'anbu' | 'kage';
 
 export type ElementId = 'fogo' | 'agua' | 'terra' | 'raio' | 'vento';
+
+export type DynamicEventId =
+  | 'evt_kill_circle'
+  | 'evt_seal_pillars'
+  | 'evt_ninja_hound'
+  | 'evt_granny_cat'
+  | 'evt_rogue_cloak';
+
+export type SpecialCardCategory = 'ocular' | 'invocacao' | 'especial' | 'proibido';
 
 export type SkillId =
   | 'kunai'
@@ -16,7 +33,15 @@ export type SkillId =
   | 'ninjutsu_wind_blade'
   | 'passive_vitality'
   | 'passive_shadow_step'
-  | 'passive_magnet';
+  | 'passive_magnet'
+  | 'special_substitution'
+  | 'summon_toad'
+  | 'summon_serpent'
+  | 'eye_crimson'
+  | 'eye_mist'
+  | 'eye_astral'
+  | 'forbidden_eight_gates'
+  | 'forbidden_reaper_seal';
 
 export type SkillLevels = Record<SkillId, number>;
 
@@ -39,6 +64,15 @@ export interface ElementDefinition {
   signatureSkill: SkillId;
 }
 
+export interface RunConditionState {
+  survivedLowHp: boolean;
+  noDamageStreakSec: number;
+  maxNoDamageStreakSec: number;
+  eventsCompleted: number;
+  roguesDefeated: number;
+  ocularMissStreak: number;
+}
+
 export interface UpgradeOption {
   id: SkillId;
   name: string;
@@ -49,6 +83,7 @@ export interface UpgradeOption {
   nextLevel: number;
   description: string;
   element?: ElementId;
+  specialCategory?: SpecialCardCategory;
 }
 
 export interface PlayerStats {
@@ -59,6 +94,8 @@ export interface PlayerStats {
   moveSpeed: number;
   pickupRadius: number;
   dodgeCooldownMs: number;
+  critChance: number;
+  damageMultiplier: number;
   level: number;
   rank: ShinobiRankId;
   elements: ElementId[];
@@ -75,7 +112,7 @@ export interface SaveData {
 }
 
 export interface EnemyArchetype {
-  id: 'bandit' | 'kunoichi' | 'samurai' | 'oni_boss';
+  id: 'bandit' | 'kunoichi' | 'samurai' | 'oni_boss' | 'rogue_cloak';
   textureKey: string;
   hp: number;
   speed: number;

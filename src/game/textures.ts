@@ -17,6 +17,14 @@ export function registerGameTextures(scene: Phaser.Scene): void {
   createXpOrbTexture(scene, 'xp_large', 0xfacc15, 0xfef9c3, 18);
   createHealTexture(scene);
   createSmokeTexture(scene);
+  createEventPillarTexture(scene);
+  createNinjaHoundTexture(scene);
+  createGrannyCatTexture(scene);
+  createRogueCloakTexture(scene);
+  createSealedScrollTexture(scene);
+  createSummonToadTexture(scene);
+  createSummonSerpentTexture(scene);
+  createLogBombTexture(scene);
 }
 
 function createGroundTile(scene: Phaser.Scene): void {
@@ -245,5 +253,123 @@ function createSmokeTexture(scene: Phaser.Scene): void {
   g.fillStyle(0xe2e8f0, 0.7);
   g.fillCircle(10, 10, 9);
   g.generateTexture('fx_smoke', 20, 20);
+  g.destroy();
+}
+
+function createEventPillarTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x4c1d95, 1);
+  g.fillRoundedRect(6, 4, 24, 36, 5);
+  g.lineStyle(2.5, 0xc084fc, 1);
+  g.strokeRoundedRect(6, 4, 24, 36, 5);
+  g.fillStyle(0xfef08a, 0.95);
+  g.fillCircle(18, 16, 4);
+  g.fillRect(15, 23, 6, 10);
+  g.generateTexture('evt_pillar', 36, 44);
+  g.destroy();
+}
+
+function createNinjaHoundTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x38bdf8, 1);
+  g.fillEllipse(18, 19, 24, 16);
+  g.fillTriangle(8, 12, 14, 3, 17, 13);
+  g.fillTriangle(28, 12, 22, 3, 19, 13);
+  g.fillStyle(0xef4444, 1);
+  g.fillRect(10, 14, 16, 4);
+  g.fillStyle(0xf8fafc, 1);
+  g.fillCircle(14, 19, 2);
+  g.fillCircle(22, 19, 2);
+  g.generateTexture('evt_hound', 36, 32);
+  g.destroy();
+}
+
+function createGrannyCatTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0xfbbf24, 1);
+  g.fillCircle(16, 18, 11);
+  g.fillTriangle(7, 13, 10, 3, 15, 10);
+  g.fillTriangle(25, 13, 22, 3, 17, 10);
+  g.fillStyle(0xef4444, 1);
+  g.fillRect(9, 24, 14, 3);
+  g.fillStyle(0x0f172a, 1);
+  g.fillCircle(12, 17, 2);
+  g.fillCircle(20, 17, 2);
+  g.generateTexture('evt_cat', 32, 32);
+  g.destroy();
+}
+
+function createRogueCloakTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  const s = 54;
+  const cx = s / 2;
+  const cy = s / 2;
+  g.fillStyle(0x111827, 1);
+  g.fillRoundedRect(cx - 18, cy - 18, 36, 36, 10);
+  g.lineStyle(3, 0xef4444, 1);
+  g.strokeRoundedRect(cx - 18, cy - 18, 36, 36, 10);
+  g.fillStyle(0xdc2626, 1);
+  g.fillCircle(cx - 8, cy + 7, 4);
+  g.fillCircle(cx + 8, cy + 7, 4);
+  g.fillStyle(0xfef08a, 1);
+  g.fillCircle(cx - 6, cy - 4, 3);
+  g.fillCircle(cx + 6, cy - 4, 3);
+  g.generateTexture('evt_rogue', s, s);
+  g.destroy();
+}
+
+function createSealedScrollTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0xfef3c7, 1);
+  g.fillRoundedRect(5, 8, 22, 14, 3);
+  g.fillStyle(0xd97706, 1);
+  g.fillRect(3, 6, 4, 18);
+  g.fillRect(25, 6, 4, 18);
+  g.fillStyle(0xe11d48, 1);
+  g.fillRect(14, 8, 4, 14);
+  g.generateTexture('pickup_sealed_scroll', 32, 30);
+  g.destroy();
+}
+
+function createSummonToadTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x10b981, 1);
+  g.fillEllipse(18, 20, 26, 20);
+  g.lineStyle(2, 0x6ee7b7, 1);
+  g.strokeEllipse(18, 20, 26, 20);
+  g.fillStyle(0xfef08a, 1);
+  g.fillCircle(12, 12, 4);
+  g.fillCircle(24, 12, 4);
+  g.fillStyle(0x0f172a, 1);
+  g.fillCircle(12, 12, 2);
+  g.fillCircle(24, 12, 2);
+  g.generateTexture('summon_toad', 36, 34);
+  g.destroy();
+}
+
+function createSummonSerpentTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x7c3aed, 1);
+  g.fillEllipse(18, 16, 28, 16);
+  g.lineStyle(2, 0xc4b5fd, 1);
+  g.strokeEllipse(18, 16, 28, 16);
+  g.fillStyle(0x4ade80, 1);
+  g.fillCircle(25, 13, 2.5);
+  g.fillCircle(25, 19, 2.5);
+  g.generateTexture('summon_serpent', 36, 32);
+  g.destroy();
+}
+
+function createLogBombTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0x92400e, 1);
+  g.fillRoundedRect(4, 8, 24, 14, 4);
+  g.lineStyle(2, 0xd97706, 1);
+  g.strokeRoundedRect(4, 8, 24, 14, 4);
+  g.fillStyle(0xfef2f2, 1);
+  g.fillRect(13, 6, 6, 18);
+  g.fillStyle(0xef4444, 1);
+  g.fillCircle(16, 15, 2.5);
+  g.generateTexture('fx_log_bomb', 32, 30);
   g.destroy();
 }
