@@ -719,6 +719,30 @@
       ],
       "frameRate": 12,
       "repeat": 0
+    },
+    {
+      "key": "art_shuriken_spin",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_shuriken",
+          "frame": 0
+        },
+        {
+          "key": "art_shuriken",
+          "frame": 1
+        },
+        {
+          "key": "art_shuriken",
+          "frame": 2
+        },
+        {
+          "key": "art_shuriken",
+          "frame": 3
+        }
+      ],
+      "frameRate": 12,
+      "repeat": -1
     }
   ]
 }

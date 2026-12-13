@@ -1,122 +1,61 @@
-# Direção de Arte 2D — Shinobi Survivors
+# Direção de arte — Shinobi Survivors
 
-Guia curto para manter todo asset 2D consistente em **escala, paleta, estilo e formato Phaser 3**. Vale para sprites, inimigos, projéteis, ícones, VFX, tilesets e HUD.
+## Estilo e paleta
 
-## 1. Estilo
+**Anime 2D ilustrado em alta definição**, em vista superior 3/4. Use traço nítido e contínuo, sombras em planos de cor e poucos detalhes finos: cabeça, mãos, arma e pose precisam ser legíveis no tamanho do jogo. Nada de pixel art, contornos serrilhados ou ampliação por nearest-neighbor no jogo. A luz vem de cima e da esquerda. Em poses terrestres, mantenha a base dos pés estável entre quadros; em voo, use o centro do tronco.
 
-- **Pixel art top-down 3/4** (vemos a frente e o topo da cabeça), proporção *chibi*: cabeça ≈ 40% da altura do personagem.
-- **Contorno externo de 1px** na cor *Ink* (`#141021`) em toda silhueta; detalhes internos sem contorno, só por contraste de cor.
-- **Luz vinda do canto superior esquerdo**: tom claro no topo/esquerda, tom escuro na base/direita.
-- **Pixel art sem interpolação no jogo**: use filtro nearest. A arte Gemini conserva as cores da fonte e usa transparência parcial para bordas, partículas e brilhos.
-- **Sombra no chão**: quando necessária, use uma elipse `rgba(20,16,33,0.35)` separada do sprite. Algumas árvores já têm sombra desenhada.
-- **Leitura em 1 segundo**: diferencie as silhuetas e cores (Shinobi em índigo/carmim, Ronin em oliva/palha, Kunoichi em violeta e Samurai com armadura aço-teal e chifres dourados).
+A paleta dá mais espaço a vermelho, laranja e amarelo saturados sobre uma base de índigo e azul-marinho. Use os tons quentes para marcar o protagonista, metal dourado, madeira laqueada e elementos de interação, sem competir com os sinais de combate. Mantenha a cor própria dos elementos: fogo laranja-vermelho, água azul, terra ocre, raio amarelo elétrico e vento verde-menta. Genjutsu usa violeta, fumaça é neutra e o selo de invocação é dourado.
 
-### Temática 100% original
-- Proibido usar nomes, símbolos, selos, bandanas com emblemas, olhos especiais, roupas ou personagens de franquias existentes (ex.: nada de folha/redemoinho em bandana, nada de nomes de vilas, clãs ou personagens conhecidos).
-- A placa da bandana do jogador é **lisa (aço)**; emblemas futuros devem ser desenhos próprios do projeto e registrados neste guia.
-- Elementos de folclore genérico (kunai, pergaminho, kabuto, chapéu de palha, oni, máscara *menpo*) podem ser usados, sempre com desenho próprio.
+| Função | Cores de referência |
+|---|---|
+| Contorno / sombra | `#161523`, `#28243A` |
+| Índigo / tecido | `#1B2440`, `#354970`, `#667DAF` |
+| Vermelho / laranja | `#8B2027`, `#D9342D`, `#F56C28` |
+| Ouro / luz | `#915C17`, `#E6AA22`, `#FFDC59` |
+| Pergaminho / metal | `#D8A65B`, `#FFE4A3`, `#A9B3C7` |
+| Arena / folhagem | `#1E2620`, `#305442`, `#658348` |
 
-## 2. Escala top-down
+A identidade visual é **100% original**: cores são referências gerais, não modelos de figurino. Não reproduza personagens, roupas reconhecíveis, símbolos de clãs, emblemas, marcas ou nomes de outras franquias. Use kunai, shuriken, torii, oni e pergaminhos como motivos genéricos com desenho próprio.
 
-| Categoria | Frame (px no jogo) | Âncora em pixels dentro do frame |
-| :--- | :---: | :--- |
-| Shinobi / inimigos | 48×48 | (24, 44), eixo do corpo na linha dos pés |
-| Chefes | 88×88 | (44, 81), linha dos pés/base |
-| Invocações | 64×64 | Sapo (32, 56), corvo (32, 34), lobo (32, 57) |
-| VFX | 80×40 | (40, 20), centro da arte |
-| Ícones de jutsu | 64×64 | (32, 32) |
-| Pickups | 32×32 (onigiri e orbe), 36×36 (baú) | Centro |
-| Tiles da Vila Shinobi | 32×32 | Canto superior esquerdo para tilemap |
-| Props da vila | Variável, na escala dos tiles | Centro; alinhe a base conforme o objeto |
-| HUD | Variável (ver seção 5) | Centro |
-| Projétil `art_kunai` | 32×16 | Centro; aponta para a direita (0 rad) |
+## Tamanho, grade e âncora
 
-- Cada família usa uma escala fixa entre poses; o recorte não estica o desenho para preencher o frame. Os pivôs acompanham o corpo, não a largura das armas, asas ou efeitos.
-- Para manter a nitidez, use `pixelArt: true` no `GameConfig`, coordenadas inteiras e exibição em 1× ou múltiplos inteiros do PNG.
-- **Chão do mapa em tom médio** (ex.: `#3a423a`): o contorno e as cores precisam de contraste. Em arena escura, marque sombras e efeitos sem alterar a textura base.
+As texturas têm densidade **2×**. As dimensões de origem são pixels do PNG, não unidades do mundo. As âncoras abaixo também estão em pixels da origem; os respectivos valores normalizados não mudam.
 
-## 3. Paleta mestre
+| Categoria | Frame HD | Base lógica | Âncora HD |
+|---|---:|---:|---|
+| Shinobi / inimigos | 96×96 | 48×48 | (48,88), pés/eixo do personagem |
+| Chefes | 176×176 | 88×88 | (88,162), pés/base |
+| Invocações | 128×128 | 64×64 | sapo (64,112), corvo (64,68), lobo (64,114) |
+| VFX | 160×80 | 80×40 | (80,40), centro fixo por sequência |
+| Ícones | 128×128 | 64×64 | (64,64), aro dourado inteiro |
+| Onigiri / orbe | 64×64 | 32×32 | (32,32) |
+| Baú | 72×72 | 36×36 | (36,36) |
+| Kunai | 64×32 | 32×16 | (32,16), ponta voltada para +X |
+| Shuriken | 64×64 | 32×32 | (32,32), eixo de rotação |
+| Tiles | 64×64 | 32×32 | canto superior esquerdo na grade |
+| Props / HUD | 2× do tamanho anterior | variável | centro; bordas transparentes no encaixe |
 
-Rampas de 2–4 tons (escuro → claro) para expansões desenhadas à mão. Os recortes Gemini não foram recoloridos para encaixar nesta paleta.
+O `pack.json` usa URLs relativas `assets/…`, chaves `art_*` e grades sem espaçamento, numeradas da esquerda para a direita, de cima para baixo. O loader registra `art_anims` pelo próprio pack. Não registre as animações uma segunda vez.
 
-| Rampa | Cores |
-| :--- | :--- |
-| Ink (contorno) | `#141021` |
-| Cabelo | `#2b2645` `#4a4270` |
-| Índigo (roupa shinobi) | `#1b2440` `#2f4275` `#4a68ad` `#7fa0e0` |
-| Pele | `#c98a6a` `#f2c7a5` |
-| Carmim (cachecol, detalhes) | `#8f1d2c` `#c8323f` `#f0605d` |
-| Aço | `#4a5466` `#8a96aa` `#d5dde8` `#ffffff` |
-| Madeira / couro | `#4b2e22` `#7a4a2f` `#b07a4a` |
-| Ouro (aros, raridade) | `#b8862b` `#f2c14e` `#fff0a8` |
-| Oliva (Bandido) | `#3d4724` `#5f6e34` `#8a9a4a` |
-| Palha / pergaminho | `#8c6a3c` `#c9a96e` `#e9d6a6` |
-| Violeta (Kunoichi, Genjutsu) | `#2e1840` `#553078` `#8a55b8` `#c59be6` |
-| Aço-teal (Ronin) | `#1d3338` `#2f5359` `#4f858a` `#8fc2c0` |
-| Brilho de olhos inimigos | `#ff5fd2` `#ff4d4d` |
-| **Fogo** | `#9e2a1a` `#e8572a` `#ff9b3d` `#ffe08a` |
-| **Água** | `#163f8c` `#1f6fd1` `#4ea8f0` `#bfe6ff` |
-| **Terra** | `#4a3320` `#6b4a2b` `#a67c45` `#d9b77a` |
-| **Raio** | `#a8700e` `#f2c230` `#fff27a` (+ faísca violeta `#c59be6`) |
-| **Vento** | `#17604f` `#2fae8c` `#6fe0bf` `#d8fff2` |
+- **Shinobi**: 10×3; baixo, direita e cima. Em cada linha, quatro idle a 6 fps seguidos por seis run a 12 fps, todos em loop. Espelhe a direita para a esquerda.
+- **Inimigos**: 4×1, `_move` (8 fps) ou `_drift` para o fantasma (6 fps), em loop. **Chefes**: 4×2, `_ready` / `_float` em loop a 7 fps; `_attack` / `_cast` uma vez a 10 fps.
+- **Invocações**: 4×1, sapo `_hop`, corvo `_fly`, lobo `_run`, 8 fps em loop. **VFX**: 4×1, `_play`, 12 fps uma vez; efeitos e projéteis direcionais apontam para +X.
+- **Ícones**: 4×4, índices 0–15: fogo, água, terra, raio; vento, taijutsu, pergaminho de ninjutsu, genjutsu; kunai, shuriken, sapo, corvo; lobo, onigiri, orbe, baú. O ícone 9 não é o novo projétil.
+- **Projéteis**: `art_kunai` permanece estático. `art_shuriken` tem quatro frames 0–3 e `art_shuriken_spin` a 12 fps em loop; registrado para a futura integração, não disparado pelo jogo atual.
+- **Vila Shinobi**: 97 tiles em uma grade 12×9 (frames 0–96), 53 props separados. O frame 0 é o chão repetido; preserve a continuidade nas quatro bordas e preserve as máscaras dos tiles de transição. **HUD**: 23 imagens, incluindo três barras com preenchimento pintado na própria imagem.
 
-Regras: VFX e ícones de cada elemento usam **só a rampa do elemento** + Ink + branco; fusões (Vapor, Lava, Gelo…) combinam as rampas dos dois elementos de origem.
+## Pipeline
 
-## 4. Convenções Phaser 3
+1. Gere uma folha de referência do protagonista com `generate_image`, `quality="high"`. Passe-a em `input_image_paths` ao gerar as outras categorias. Use as grades do pack como referência de layout; deixe margens para separar cada pose. A arte vem da ilustração gerada, não de desenho procedural.
+2. Recorte por componente e por linha, ou por caixas explícitas quando as poses se aproximarem. O utilitário de trabalho `~/work/slice.py` usa o alfa existente ou remove o fundo branco estimando a cor original de cada borda. Preserve transparência parcial de brilhos; não deixe branco embutido no contorno.
+3. Use uma única escala por sequência e mantenha a âncora ao encaixar cada recorte. Reduza com Lanczos e transparência, sem distorcer proporções. Monte os frames em RGBA nas grades declaradas. Para UI e props, ajuste proporcionalmente ao quadro 2×, com folga transparente.
+4. Valide todas as texturas e referências de animação no loader Phaser, rode `npm test` e `npm run build`; confira os recortes sobre fundos escuro e claro e em prévia ampliada.
 
-- `public/assets/pack.json` registra cada PNG com uma chave `art_*` e URL relativa `assets/...`. Spritesheets têm grade sem espaçamento, índices a partir de zero, em ordem de leitura; `endFrame` exclui as células vazias no final da sheet de tiles.
-- `public/assets/anims.json` é carregado pelo tipo `animation` do pack (`art_anims`). O Phaser registra as animações após carregar as texturas; não chame `anims.fromJSON` outra vez.
-- Este pack é independente: o jogo continua usando as texturas procedurais de `src/game/textures.ts` até uma integração posterior. O exemplo abaixo é para essa futura integração.
+## Integration notes for src/
 
-```ts
-// preload()
-this.load.pack('art', 'assets/pack.json', 'art');
-// create()
-const player = this.add.sprite(x, y, 'art_shinobi').setOrigin(24 / 48, 44 / 48);
-player.play('art_shinobi_run_right');
-player.setFlipX(velocityX < 0);
-const icon = this.add.image(x, y, 'art_jutsu_icons', 0); // Fogo
-```
+Este pacote troca apenas arquivos de arte; o jogo já carrega o pack e usa parte dos assets. O Phaser atual usa o tamanho de origem em vários caminhos, então as texturas HD aparecem maiores e podem alterar hitboxes até a sessão de código do Jarvis aplicar as compensações abaixo.
 
-## 5. Inventário Gemini
-
-As fontes são os dez JPEGs `Gemini_Generated_Image_29sfih29sfih29sf`, numerados por seu sufixo (o JPEG sem sufixo é o nº 0). Os PNGs são RGBA; o recorte remove o magenta dos sprites, o preto embutido no brilho dos VFX e a grade cinza da vila. As poses, a variação de tamanho dos efeitos e as cores de ataque vêm dos JPEGs, não de quadros novos.
-
-| Fonte | Texturas | Ordem e animações |
-| :---: | :--- | :--- |
-| 0 | `characters/`: `art_shinobi` | 30 frames: down 0–9, right 10–19, up 20–29. Em cada linha, 4 idle a 6 fps e 6 run a 12 fps, todos em loop. Chaves `art_shinobi_{idle,run}_{down,right,up}`; espelhe right para a esquerda. |
-| 1 | `characters/`: `art_enemy_ronin`, `art_enemy_kunoichi`, `art_enemy_samurai` | Quatro poses por inimigo; sufixo `_move`, 8 fps em loop. |
-| 2 | `characters/`: `art_enemy_archer`, `art_enemy_stone_fist_monk`, `art_enemy_ghost` | Quatro poses por inimigo; `_move` a 8 fps e, para o fantasma, `_drift` a 6 fps, em loop. |
-| 3 | `characters/`: `art_boss_oni_samurai` | 0–3 `_ready` e 4–7 `_attack`. |
-| 4 | `characters/`: `art_boss_genjutsu_master` | 0–3 `_float` e 4–7 `_cast`. `_ready`/`_float` em loop a 7 fps; `_attack`/`_cast` tocam uma vez a 10 fps. |
-| 5 | `village/`: `art_village_tiles` e 53 imagens `art_prop_*` | 97 tiles (chão, terra, calçamento, água, margens e ponte); construções, telhados, cercas, lanternas, pedras, árvores, torii, caixas, barris, alvos e demais objetos em PNGs individuais. |
-| 6 | `vfx/`: `art_vfx_*` | `fireball`, `explosion`, `water_wave`, `earth_spikes`, `lightning`, `wind`, `slash`, `genjutsu_spiral`, `smoke_puff`, `summon_circle`. Quatro frames por textura, sufixo `_play`, 12 fps sem loop. Use blend normal para terra, água e fumaça; aditivo é opcional para efeitos luminosos. |
-| 7 | `ui/`: `art_jutsu_icons`; `pickups/`: `art_pickup_onigiri`, `art_pickup_chakra_orb`, `art_pickup_chest` | A sheet mantém os aros; os três pickups reaproveitam apenas o desenho interno, sem a moldura do medalhão. |
-| 8 | `ui/`: 23 imagens `art_hud_*` | Pergaminho, barras, fita, botões, molduras, moedas, etiquetas e cantoneiras; ver dimensões abaixo. |
-| 9 | `characters/`: `art_summon_toad`, `art_summon_crow`, `art_summon_wolf` | Quatro frames por invocação; `_hop`, `_fly`, `_run`, respectivamente, em loop a 8 fps. |
-
-**Ícones (0–15):** fogo, água, terra, raio, vento, taijutsu, pergaminho de ninjutsu, genjutsu, kunai, shuriken, sapo, corvo, lobo, onigiri, orbe de chakra, baú.
-
-**Tiles:** a sheet tem 12 colunas. Para converter coordenadas do JPEG em índices, percorra as colunas listadas em cada linha (numeração da fonte a partir de 1):
-
-| Linha da fonte | Colunas incluídas | Frames |
-| :---: | :--- | :--- |
-| 1 | 1–7, 9–12, 14–18 | 0–15 |
-| 2 | 1–12, 14–18 | 16–32 |
-| 3 | 1–7, 9–12, 14–18 | 33–48 |
-| 4 | 1–7, 9–12, 14–15, 17–18 | 49–63 |
-| 5 | 1–12, 14–18 | 64–80 |
-| 6 | 1–12, 14–15, 17–18 | 81–96 |
-
-**HUD:** `scroll_panel` 168×244; `hp_bar` e `chakra_bar` 300×60; `boss_bar` 300×84; `ribbon_banner` 270×76; botões e molduras `wide_*` 88×48 e `square_*` 48×48; `coin_slot_*` 44×44; `scroll_tag_*` 68×30; cantoneiras `bar_bracket_*`, `tag_bracket_*` e `small_bracket_*` 16×34, 16×30 e 16×26, respectivamente. As três barras são compostas, com o preenchimento desenhado no JPEG; não são camadas de preenchimento redimensionáveis.
-
-**Substituições:** use `art_enemy_ronin` no lugar de `art_enemy_bandit`, `art_jutsu_icons` (0–4) no lugar de `art_elements` e `art_hud_scroll_panel` no lugar de `art_card_frame`. O projétil `art_kunai` original foi mantido: o novo kunai é um ícone com aro, não um projétil orientado.
-
-## 6. Checklist de entrega de novo asset
-
-1. Mantém silhueta legível, contraste e luz superior esquerda.
-2. Respeita o tamanho da tabela e mantém transparência limpa sobre fundos claros e escuros.
-3. Pés/base alinhados com os demais sprites do mesmo tamanho.
-4. Chave `art_*` registrada em `pack.json` e animações em `anims.json`.
-5. Nenhum nome ou símbolo de franquia existente.
-6. Prévia ampliada enviada para revisão visual antes do merge.
+- **`src/main.ts`**: use `pixelArt: false`, `antialias: true`, `antialiasGL: true` e `roundPixels: false`. Em `GameScene.create`, use `startFollow(this.player, false, 0.12, 0.12)` para não reativar o arredondamento na câmera.
+- **`src/game/art.ts`**: preserve as origens normalizadas de `ENEMY_ART_MAP` (`0.5, 44/48` e `0.5, 81/88`). Não há `setDisplaySize` aqui. Em `spawnArtVfx`, use `setScale((opts.scale ?? 1.25) / 2)`; o padrão fica `0.625`. Não use esse helper para o shuriken em loop, pois ele espera que a animação termine para destruir o efeito.
+- **`GameScene`**: aplique `0.5` apenas ao caminho HD para jogador, inimigos, chefes, props, baú, kunai e projétil de vento. Mantenha o jogador e inimigos em 48×48 e chefes em 88×88 de tamanho de exibição. Use `0.42` para clones, `0.7` para a prévia do herói, `isSage ? 0.675 : (0.95 + lvl * 0.03) / 2` para o sapo, `0.44` / `0.31` para orbes grandes/pequenos e `0.425` para onigiri. Divida por dois as escalas de projéteis animados de fogo (`1 + (lvl - 1) * 0.08`) e água (`1 + (lvl - 1) * 0.06`) no caminho HD. Não altere os fallbacks. Para o chão, `setTileScale(0.75, 0.75)` mantém a repetição de 48×48 no mundo. Ícones (24×24 ou 34×34) e fita (`Math.min(440, w - 36)` × 86) já usam `setDisplaySize` e não precisam de ajuste.
+- **Arcade Physics**: com escala visual 0.5×, dobre os argumentos locais dos círculos presos a frames HD: jogador `setCircle(28, 20, 40)`, fogo/vento `setCircle(24, 56, 16)`, água `setCircle(28, 52, 12)`. Em `spawnEnemy`, calcule os offsets na geometria lógica anterior (`enemy.width / 2` e `enemy.height / 2` como largura e altura lógicas), inclusive o arredondamento anterior, e dobre o raio e os offsets resultantes na chamada `setCircle`. Verifique os corpos automáticos de pickups/kunai e as colisões junto com a parte visual.
