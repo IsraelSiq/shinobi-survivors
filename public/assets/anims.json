@@ -239,6 +239,102 @@
           "frame": 3
         }
       ]
+    },
+    {
+      "key": "art_village_water_flow",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_tiles_village",
+          "frame": 16
+        },
+        {
+          "key": "art_tiles_village",
+          "frame": 17
+        },
+        {
+          "key": "art_tiles_village",
+          "frame": 18
+        },
+        {
+          "key": "art_tiles_village",
+          "frame": 19
+        }
+      ]
+    },
+    {
+      "key": "art_pickups_chakra_pulse_low",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_pickups",
+          "frame": 0
+        },
+        {
+          "key": "art_pickups",
+          "frame": 1
+        },
+        {
+          "key": "art_pickups",
+          "frame": 2
+        },
+        {
+          "key": "art_pickups",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_pickups_chakra_pulse_mid",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_pickups",
+          "frame": 4
+        },
+        {
+          "key": "art_pickups",
+          "frame": 5
+        },
+        {
+          "key": "art_pickups",
+          "frame": 6
+        },
+        {
+          "key": "art_pickups",
+          "frame": 7
+        }
+      ]
+    },
+    {
+      "key": "art_pickups_chakra_pulse_high",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_pickups",
+          "frame": 8
+        },
+        {
+          "key": "art_pickups",
+          "frame": 9
+        },
+        {
+          "key": "art_pickups",
+          "frame": 10
+        },
+        {
+          "key": "art_pickups",
+          "frame": 11
+        }
+      ]
     }
   ]
 }

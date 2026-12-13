@@ -103,3 +103,55 @@ const icon = this.add.image(x, y, 'art_elements', 0); // Fogo
 4. Chave `art_*` registrada em `pack.json` e animações em `anims.json`.
 5. Nenhum nome ou símbolo de franquia existente.
 6. Prévia ampliada enviada para revisão visual antes do merge.
+
+## 7. Vila Shinobi (v0.2)
+
+| Chave | Caminho em `public/assets/` | PNG | Frame (arte → jogo) | Grade |
+| :--- | :--- | :---: | :---: | :---: |
+| `art_tiles_village` | `tiles/tiles_village.png` | 256×192 | 16×16 → 32×32 | 8 × 6 |
+| `art_hud` | `ui/hud.png` | 384×200 | 96×20 → 192×40 | 2 × 5 |
+| `art_pickups` | `icons/pickups.png` | 128×128 | 16×16 → 32×32 | 4 × 4 |
+
+Índices iniciam em zero, da esquerda para a direita e de cima para baixo. O pacote é independente; carregar os assets não altera o mapa nem a interface atuais.
+
+### Tiles e cenário
+
+| Frames | Ordem / montagem |
+| :--- | :--- |
+| 0–3 | Grama base, folhas, trevo e flores |
+| 4–7 | Terra batida, cascalho, brotos e desgaste |
+| 8–15 | Laje centro, variante, norte, sul, oeste, leste, canto NO e canto SE |
+| 16–19 | Água: quatro fases do fluxo |
+| 20–23 | Margens oeste/leste, tablado horizontal, cabeceira oeste (espelhar para leste) |
+| 24–29 | Telhado oeste/centro/leste sobre parede oeste/porta/leste, em duas linhas de três |
+| 30–31 | Cerca e cerca com poste alto |
+| 32–35 | Árvore 2 × 2: NO/NE na primeira linha, SO/SE na segunda |
+| 36–39 | Rochedo, pedras, lanterna de pé e lanterna suspensa |
+| 40–45 | Portal 3 × 2: topo E/C/D, depois base E/C/D. O pingente é um losango vazado original, sem brasão de franquia |
+| 46–47 | Arbusto e tufos |
+
+Os frames de chão e água 0–21 são opacos; os demais são sobreposições transparentes. Coloque a ponte sobre a água e monte os objetos compostos sem espaços entre os frames. `art_village_water_flow` anima 16–19 em 5 fps; em uma camada de tiles, alternar os índices da água em vez de chamar `play` no tile.
+
+### HUD
+
+| Frames | Uso |
+| :--- | :--- |
+| 0 / 1 | Moldura / preenchimento de PV |
+| 2 / 3 | Moldura / preenchimento de Chakra/XP |
+| 4 / 5 | Moldura / preenchimento de PV do chefe |
+| 6 | Faixa de onda/tempo |
+| 7 / 8 | Botão compacto normal / pressionado |
+| 9 | Moldura de painel compacto |
+
+Sobreponha cada preenchimento à moldura na mesma posição, sem esticar. Na escala de jogo, a área de preenchimento `(x, y, largura, altura)` é `(32, 16, 132, 8)` para PV/XP e `(22, 16, 148, 8)` para chefe. Recorte essa área da esquerda para a direita conforme a porcentagem e mantenha a moldura intacta. A faixa, o botão e o painel não têm texto rasterizado.
+
+### Itens coletáveis
+
+| Frames | Item |
+| :--- | :--- |
+| 0–3 | Orbe de Chakra/XP I (verde, pequeno) |
+| 4–7 | Orbe de Chakra/XP II (azul, médio) |
+| 8–11 | Orbe de Chakra/XP III (ouro, grande) |
+| 12–15 | Pergaminho de cura, bolinho de arroz, ímã e baú |
+
+Os orbes usam `art_pickups_chakra_pulse_low`, `art_pickups_chakra_pulse_mid` e `art_pickups_chakra_pulse_high` (5 fps, repetição contínua). Os demais itens e o HUD são estáticos.
