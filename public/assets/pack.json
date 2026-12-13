@@ -6,8 +6,8 @@
         "key": "art_shinobi",
         "url": "assets/characters/shinobi.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 29
         }
       },
@@ -16,8 +16,8 @@
         "key": "art_enemy_ronin",
         "url": "assets/characters/enemy_ronin.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -26,8 +26,8 @@
         "key": "art_enemy_kunoichi",
         "url": "assets/characters/enemy_kunoichi.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -36,8 +36,8 @@
         "key": "art_enemy_samurai",
         "url": "assets/characters/enemy_samurai.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -46,8 +46,8 @@
         "key": "art_enemy_archer",
         "url": "assets/characters/enemy_archer.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -56,8 +56,8 @@
         "key": "art_enemy_stone_fist_monk",
         "url": "assets/characters/enemy_stone_fist_monk.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -66,8 +66,8 @@
         "key": "art_enemy_ghost",
         "url": "assets/characters/enemy_ghost.png",
         "frameConfig": {
-          "frameWidth": 48,
-          "frameHeight": 48,
+          "frameWidth": 96,
+          "frameHeight": 96,
           "endFrame": 3
         }
       },
@@ -76,8 +76,8 @@
         "key": "art_boss_oni_samurai",
         "url": "assets/characters/boss_oni_samurai.png",
         "frameConfig": {
-          "frameWidth": 88,
-          "frameHeight": 88,
+          "frameWidth": 176,
+          "frameHeight": 176,
           "endFrame": 7
         }
       },
@@ -86,8 +86,8 @@
         "key": "art_boss_genjutsu_master",
         "url": "assets/characters/boss_genjutsu_master.png",
         "frameConfig": {
-          "frameWidth": 88,
-          "frameHeight": 88,
+          "frameWidth": 176,
+          "frameHeight": 176,
           "endFrame": 7
         }
       },
@@ -96,8 +96,8 @@
         "key": "art_summon_toad",
         "url": "assets/characters/summon_toad.png",
         "frameConfig": {
-          "frameWidth": 64,
-          "frameHeight": 64,
+          "frameWidth": 128,
+          "frameHeight": 128,
           "endFrame": 3
         }
       },
@@ -106,8 +106,8 @@
         "key": "art_summon_crow",
         "url": "assets/characters/summon_crow.png",
         "frameConfig": {
-          "frameWidth": 64,
-          "frameHeight": 64,
+          "frameWidth": 128,
+          "frameHeight": 128,
           "endFrame": 3
         }
       },
@@ -116,8 +116,8 @@
         "key": "art_summon_wolf",
         "url": "assets/characters/summon_wolf.png",
         "frameConfig": {
-          "frameWidth": 64,
-          "frameHeight": 64,
+          "frameWidth": 128,
+          "frameHeight": 128,
           "endFrame": 3
         }
       },
@@ -126,8 +126,8 @@
         "key": "art_vfx_fireball",
         "url": "assets/vfx/vfx_fireball.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -136,8 +136,8 @@
         "key": "art_vfx_explosion",
         "url": "assets/vfx/vfx_explosion.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -146,8 +146,8 @@
         "key": "art_vfx_water_wave",
         "url": "assets/vfx/vfx_water_wave.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -156,8 +156,8 @@
         "key": "art_vfx_earth_spikes",
         "url": "assets/vfx/vfx_earth_spikes.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -166,8 +166,8 @@
         "key": "art_vfx_lightning",
         "url": "assets/vfx/vfx_lightning.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -176,8 +176,8 @@
         "key": "art_vfx_wind",
         "url": "assets/vfx/vfx_wind.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -186,8 +186,8 @@
         "key": "art_vfx_slash",
         "url": "assets/vfx/vfx_slash.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -196,8 +196,8 @@
         "key": "art_vfx_genjutsu_spiral",
         "url": "assets/vfx/vfx_genjutsu_spiral.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -206,8 +206,8 @@
         "key": "art_vfx_smoke_puff",
         "url": "assets/vfx/vfx_smoke_puff.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -216,8 +216,8 @@
         "key": "art_vfx_summon_circle",
         "url": "assets/vfx/vfx_summon_circle.png",
         "frameConfig": {
-          "frameWidth": 80,
-          "frameHeight": 40,
+          "frameWidth": 160,
+          "frameHeight": 80,
           "endFrame": 3
         }
       },
@@ -226,8 +226,8 @@
         "key": "art_jutsu_icons",
         "url": "assets/ui/jutsu_icons.png",
         "frameConfig": {
-          "frameWidth": 64,
-          "frameHeight": 64,
+          "frameWidth": 128,
+          "frameHeight": 128,
           "endFrame": 15
         }
       },
@@ -366,8 +366,8 @@
         "key": "art_village_tiles",
         "url": "assets/village/village_tiles.png",
         "frameConfig": {
-          "frameWidth": 32,
-          "frameHeight": 32,
+          "frameWidth": 64,
+          "frameHeight": 64,
           "endFrame": 96
         }
       },
@@ -640,6 +640,16 @@
         "type": "image",
         "key": "art_kunai",
         "url": "assets/projectiles/kunai.png"
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_shuriken",
+        "url": "assets/projectiles/shuriken.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64,
+          "endFrame": 3
+        }
       },
       {
         "type": "animation",
