@@ -1040,6 +1040,23 @@ export class GameScene extends Phaser.Scene {
     } else if (ev.rogueEnemy && ev.rogueEnemy.active) {
       ev.centerX = ev.rogueEnemy.x;
       ev.centerY = ev.rogueEnemy.y;
+    } else if (ev.id === 'evt_seal_pillars') {
+      let nearestPillar: EnemyEntity | null = null;
+      let bestDist = Infinity;
+      this.enemies.children.each((obj) => {
+        const enemy = obj as EnemyEntity;
+        if (!enemy.active || !enemy.isEventPillar) return true;
+        const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestPillar = enemy;
+        }
+        return true;
+      });
+      if (nearestPillar) {
+        ev.centerX = (nearestPillar as EnemyEntity).x;
+        ev.centerY = (nearestPillar as EnemyEntity).y;
+      }
     }
 
     // Update offscreen directional arrow
