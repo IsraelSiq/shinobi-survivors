@@ -25,6 +25,9 @@ export function registerGameTextures(scene: Phaser.Scene): void {
   createSummonToadTexture(scene);
   createSummonSerpentTexture(scene);
   createLogBombTexture(scene);
+  createIceShardTexture(scene);
+  createScorchOrbTexture(scene);
+  createPlasmaBoltTexture(scene);
 }
 
 function createGroundTile(scene: Phaser.Scene): void {
@@ -371,5 +374,35 @@ function createLogBombTexture(scene: Phaser.Scene): void {
   g.fillStyle(0xef4444, 1);
   g.fillCircle(16, 15, 2.5);
   g.generateTexture('fx_log_bomb', 32, 30);
+  g.destroy();
+}
+
+function createIceShardTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0xbae6fd, 1);
+  g.fillTriangle(26, 8, 2, 2, 2, 14);
+  g.lineStyle(1.5, 0x38bdf8, 1);
+  g.strokeTriangle(26, 8, 2, 2, 2, 14);
+  g.generateTexture('proj_ice_shard', 28, 16);
+  g.destroy();
+}
+
+function createScorchOrbTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0xf97316, 0.9);
+  g.fillCircle(12, 12, 11);
+  g.fillStyle(0xfef08a, 1);
+  g.fillCircle(12, 12, 6);
+  g.generateTexture('proj_scorch_orb', 24, 24);
+  g.destroy();
+}
+
+function createPlasmaBoltTexture(scene: Phaser.Scene): void {
+  const g = scene.add.graphics();
+  g.fillStyle(0xe879f9, 0.95);
+  g.fillRoundedRect(2, 3, 28, 10, 5);
+  g.fillStyle(0xfef9c3, 1);
+  g.fillRoundedRect(6, 5, 20, 6, 3);
+  g.generateTexture('proj_plasma_bolt', 32, 16);
   g.destroy();
 }
