@@ -1,0 +1,244 @@
+{
+  "anims": [
+    {
+      "key": "shinobi_idle_down",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 0
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 1
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 2
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "shinobi_walk_down",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 4
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 5
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 6
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 7
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 8
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 9
+        }
+      ]
+    },
+    {
+      "key": "shinobi_idle_side",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 10
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 11
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 12
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 13
+        }
+      ]
+    },
+    {
+      "key": "shinobi_walk_side",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 14
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 15
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 16
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 17
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 18
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 19
+        }
+      ]
+    },
+    {
+      "key": "shinobi_idle_up",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 20
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 21
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 22
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 23
+        }
+      ]
+    },
+    {
+      "key": "shinobi_walk_up",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 24
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 25
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 26
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 27
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 28
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 29
+        }
+      ]
+    },
+    {
+      "key": "enemy_bandit_walk",
+      "type": "frame",
+      "frameRate": 7,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemy_bandit",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_bandit",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_bandit",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_bandit",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "enemy_kunoichi_walk",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_kunoichi",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "enemy_samurai_walk",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemy_samurai",
+          "frame": 0
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 1
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 2
+        },
+        {
+          "key": "art_enemy_samurai",
+          "frame": 3
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "art": {
+    "files": [
+      {
+        "type": "spritesheet",
+        "key": "art_shinobi",
+        "url": "assets/sprites/shinobi.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_bandit",
+        "url": "assets/sprites/enemy_bandit.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_kunoichi",
+        "url": "assets/sprites/enemy_kunoichi.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemy_samurai",
+        "url": "assets/sprites/enemy_samurai.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_elements",
+        "url": "assets/icons/elements.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "image",
+        "key": "art_kunai",
+        "url": "assets/projectiles/kunai.png"
+      },
+      {
+        "type": "image",
+        "key": "art_card_frame",
+        "url": "assets/ui/card_frame.png"
+      },
+      {
+        "type": "json",
+        "key": "art_anims",
+        "url": "assets/anims.json"
+      }
+    ]
+  }
+}
