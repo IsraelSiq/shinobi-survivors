@@ -288,7 +288,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     consumesJutsuSlot: true,
     describe: (lvl) =>
       lvl === 1
-        ? 'Invoca clone orbital que dispara kunais extras ao seu lado.'
+        ? 'Invoca clone orbital que dispara shurikens extras ao seu lado.'
         : `Nível ${lvl}: clones mais rápidos, mais dano e +1 clone nos marcos (Nv.4/7/10).`,
   },
   {

@@ -3154,7 +3154,10 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < 60; i++) {
         const angle = (i / 60) * Math.PI * 6;
         const proj = this.projectiles.create(this.player.x, this.player.y, kunaiKey) as ProjectileEntity;
-        if (kunaiKey === 'art_kunai') proj.setScale(0.5);
+        if (kunaiKey === 'art_kunai') {
+          proj.setScale(0.5);
+          proj.setCircle(28, 4, -12);
+        }
         proj.setDepth(12);
         proj.setRotation(angle);
         proj.kind = 'kunai';
@@ -3450,6 +3453,7 @@ export class GameScene extends Phaser.Scene {
         playAnimSafe(proj, 'art_shuriken_spin');
       } else if (cloneProjKey === 'art_kunai') {
         proj.setScale(0.5);
+        proj.setCircle(28, 4, -12);
         proj.setRotation(angle);
       } else {
         proj.setRotation(angle);
@@ -3506,7 +3510,10 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         kunaiKey
       ) as ProjectileEntity;
-      if (kunaiKey === 'art_kunai') proj.setScale(0.5);
+      if (kunaiKey === 'art_kunai') {
+        proj.setScale(0.5);
+        proj.setCircle(28, 4, -12);
+      }
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.kind = 'kunai';
