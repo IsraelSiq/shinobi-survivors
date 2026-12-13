@@ -1267,6 +1267,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.activeEvent = ev;
+    this.refreshHud();
     this.showBanner(`EVENTO: ${def.title.toUpperCase()}!`, def.accentHex);
   }
 
