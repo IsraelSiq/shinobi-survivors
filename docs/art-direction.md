@@ -155,3 +155,53 @@ Sobreponha cada preenchimento à moldura na mesma posição, sem esticar. Na esc
 | 12–15 | Pergaminho de cura, bolinho de arroz, ímã e baú |
 
 Os orbes usam `art_pickups_chakra_pulse_low`, `art_pickups_chakra_pulse_mid` e `art_pickups_chakra_pulse_high` (5 fps, repetição contínua). Os demais itens e o HUD são estáticos.
+
+## 8. Jutsus e invocações (v0.3)
+
+| Chave | Caminho em `public/assets/` | PNG | Frame (arte → jogo) | Grade |
+| :--- | :--- | :---: | :---: | :---: |
+| `art_vfx_jutsus` | `vfx/jutsus.png` | 256×832 | 32×32 → 64×64 | 4 × 13 |
+| `art_icons_jutsus` | `icons/jutsus.png` | 528×48 | 24×24 → 48×48 | 11 × 1 |
+| `art_summons` | `sprites/summons.png` | 192×288 | 24×24 → 48×48 | 4 × 6 |
+
+Folhas transparentes, sem espaçamento; índices iniciam em zero. O pacote registra texturas e animações, sem alterar o jogo.
+
+### Efeitos e projéteis
+
+| Frames | Efeito | Chave de animação | FPS | Repetição |
+| :--- | :--- | :--- | :---: | :--- |
+| 0–3 | Bola de fogo | `art_vfx_fireball` | 12 | Contínua |
+| 4–7 | Explosão de fogo | `art_vfx_fire_explosion` | 14 | Uma vez |
+| 8–11 | Onda de água | `art_vfx_water_wave` | 12 | Uma vez |
+| 12–15 | Espigões de terra | `art_vfx_earth_spikes` | 10 | Uma vez |
+| 16–19 | Dardo de raio | `art_vfx_lightning_bolt` | 16 | Contínua |
+| 20–23 | Arco de raio | `art_vfx_lightning_arc` | 16 | Uma vez |
+| 24–27 | Lâmina de vento | `art_vfx_wind_blade` | 14 | Contínua |
+| 28–31 | Vórtice de vento | `art_vfx_wind_vortex` | 12 | Contínua |
+| 32–35 | Corte crescente de Taijutsu | `art_vfx_taijutsu_slash` | 16 | Uma vez |
+| 36–39 | Impacto de Taijutsu | `art_vfx_taijutsu_hit` | 16 | Uma vez |
+| 40–43 | Ondulação ilusória violeta e carmim | `art_vfx_genjutsu_ripple` | 10 | Contínua |
+| 44–47 | Nuvem de invocação | `art_vfx_summon_smoke` | 10 | Uma vez |
+| 48–51 | Selo de invocação | `art_vfx_summon_seal` | 8 | Uma vez |
+
+Use a origem central nos efeitos. Bola de fogo, onda, dardo e lâmina saem para a direita (0 rad); rotacione conforme a direção do lançamento. Use `animationcomplete` para remover efeitos que tocam uma vez. O selo de chão usa um hexágono achatado e um losango vazado, desenho geométrico original sem brasão ou inscrições.
+
+### Ícones de jutsu
+
+| Frames | Ordem |
+| :--- | :--- |
+| 0–2 | Taijutsu, Ninjutsu, Genjutsu |
+| 3–7 | Bola de fogo, Onda de água, Espigões de terra, Arco de raio, Vórtice de vento |
+| 8–10 | Sapo da Névoa, Corvo da Sombra, Lobo de Ferro |
+
+Os medalhões de técnicas e invocações têm aro dourado. Os cinco medalhões elementais usam a rampa do próprio elemento também no aro, como `art_elements`.
+
+### Invocações
+
+| Invocação | Espera (5 fps) | Ação (8 fps) |
+| :--- | :--- | :--- |
+| Sapo da Névoa | 0–3 — `art_summon_mist_toad_idle` | 4–7 — `art_summon_mist_toad_action` (salto) |
+| Corvo da Sombra | 8–11 — `art_summon_shadow_crow_idle` | 12–15 — `art_summon_shadow_crow_action` (batida de asas) |
+| Lobo de Ferro | 16–19 — `art_summon_iron_wolf_idle` | 20–23 — `art_summon_iron_wolf_action` (bote) |
+
+Espera e ação são loops de quatro frames (`repeat: -1`). Use `setOrigin(0.5, 0.9)` para alinhar com o chão; as sombras ficam fixas sob os saltos. Corvo e lobo foram desenhados em 3/4 voltados para a direita; use `setFlipX(true)` para a esquerda.
