@@ -1,4 +1,5 @@
 import type {
+  AnbuSkillId,
   ElementDefinition,
   ElementId,
   EnemyArchetype,
@@ -8,6 +9,7 @@ import type {
   SkillId,
   SkillSchool,
   SpecialCardCategory,
+  TripleFusionSkillId,
 } from './types';
 
 export const WORLD_SIZE = 3200;
@@ -164,6 +166,52 @@ export const FUSION_SKILL_IDS: FusionSkillId[] = [
   'fusion_electric_typhoon',
 ];
 
+export const ANBU_SKILL_IDS: AnbuSkillId[] = [
+  'taijutsu_meteor_heel',
+  'genjutsu_pale_moon',
+  'fire_solar_crown',
+  'water_leviathan',
+  'earth_avalanche',
+  'lightning_judgment',
+  'wind_thousand_cuts',
+];
+
+export const TRIPLE_FUSION_SKILL_IDS: TripleFusionSkillId[] = [
+  'triple_dust',
+  'triple_glacial_cyclone',
+  'triple_tectonic_eruption',
+  'triple_seismic_meteor',
+  'triple_phoenix_bolt',
+  'triple_boiling_tempest',
+  'triple_scalding_mist',
+  'triple_frozen_forest',
+  'triple_storm_swamp',
+  'triple_iron_tempest',
+];
+
+export const TRIPLE_FUSION_NAMES: Record<string, string> = {
+  'fogo+terra+vento': 'Poeira (Partícula)',
+  'agua+raio+vento': 'Ciclone Glacial',
+  'agua+fogo+terra': 'Erupção Tectônica',
+  'fogo+raio+terra': 'Meteoro Sísmico',
+  'fogo+raio+vento': 'Fênix Relâmpago',
+  'agua+fogo+raio': 'Tempestade Fervente',
+  'agua+fogo+vento': 'Névoa Escaldante',
+  'agua+terra+vento': 'Floresta Glacial',
+  'agua+raio+terra': 'Pântano Tempestuoso',
+  'raio+terra+vento': 'Tempestade de Ferro',
+};
+
+export function getTripleFusionName(
+  a: ElementId,
+  b: ElementId,
+  c: ElementId
+): string | null {
+  if (a === b || b === c || a === c) return null;
+  const key = [a, b, c].sort().join('+');
+  return TRIPLE_FUSION_NAMES[key] ?? null;
+}
+
 export const SCHOOL_META: Record<
   SkillSchool,
   { label: string; color: number; hex: string }
@@ -173,6 +221,7 @@ export const SCHOOL_META: Record<
   genjutsu: { label: 'Genjutsu', color: 0xa855f7, hex: '#a855f7' },
   ninjutsu: { label: 'Ninjutsu', color: 0xf97316, hex: '#f97316' },
   fusao: { label: 'Fusão Dupla', color: 0xe879f9, hex: '#e879f9' },
+  fusao_tripla: { label: 'Fusão Tripla', color: 0xfacc15, hex: '#facc15' },
   passiva: { label: 'Passiva', color: 0x38bdf8, hex: '#38bdf8' },
   ocular: { label: 'Poder Ocular', color: 0xe11d48, hex: '#e11d48' },
   invocacao: { label: 'Invocação', color: 0x10b981, hex: '#10b981' },
@@ -187,6 +236,7 @@ export interface SkillDefinition {
   consumesJutsuSlot: boolean;
   requiredElement?: ElementId;
   requiredElements?: [ElementId, ElementId];
+  requiredTripleElements?: [ElementId, ElementId, ElementId];
   minLevel?: number;
   specialCategory?: SpecialCardCategory;
   describe: (nextLevel: number) => string;
@@ -450,6 +500,275 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
         : lvl === 10
           ? '[Vento + Raio] OLHO DO TUFÃO: tempestade ciclônica gigante (+50% Ultimate)!'
           : `[Vento + Raio] Nível ${lvl}: tornado maior, pulsos mais rápidos e +dano.`,
+  },
+  // --- Técnicas Anbu (Nv. 45+) ---
+  {
+    id: 'taijutsu_meteor_heel',
+    name: 'Calcanhar Meteoro',
+    school: 'taijutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu] Impacto meteórico esmaga a área com dano físico massivo.'
+        : lvl === 5
+          ? '[Anbu] Marco I: queda gera 4 ondas de choque radiais.'
+          : lvl === 10
+            ? '[Anbu] IMPACTO CELESTE: cratera massiva que atordoa por 1s!'
+            : `[Anbu] Nível ${lvl}: maior raio de impacto, +dano e recarga reduzida.`,
+  },
+  {
+    id: 'genjutsu_pale_moon',
+    name: 'Lua Ilusória',
+    school: 'genjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu] Congela inimigos num domínio lunar de 260px por 2s.'
+        : lvl === 5
+          ? '[Anbu] Marco I: dano acumulado explode ao fim do congelamento (+30%).'
+          : lvl === 10
+            ? '[Anbu] ECLIPSE: congela toda a tela por 3s com explosão lunar!'
+            : `[Anbu] Nível ${lvl}: domínio mais amplo, dano maior e recarga reduzida.`,
+  },
+  {
+    id: 'fire_solar_crown',
+    name: 'Coroa Solar',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElement: 'fogo',
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu • Fogo] Anel solar expande até 400px incinerando hordas.'
+        : lvl === 5
+          ? '[Anbu • Fogo] Marco I: o anel retorna ao centro aplicando dano duplo.'
+          : lvl === 10
+            ? '[Anbu • Fogo] SOL NASCENTE: núcleo solar persistente queima por 4s!'
+            : `[Anbu • Fogo] Nível ${lvl}: anel solar mais intenso e recarga menor.`,
+  },
+  {
+    id: 'water_leviathan',
+    name: 'Leviatã das Marés',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElement: 'agua',
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu • Água] Serpente abissal atravessa a tela arrastando inimigos.'
+        : lvl === 5
+          ? '[Anbu • Água] Marco I: o Leviatã faz curva e retorna varrendo a arena.'
+          : lvl === 10
+            ? '[Anbu • Água] MARÉ VIVA: alaga toda a arena por 5s com lentidão global!'
+            : `[Anbu • Água] Nível ${lvl}: onda mais larga, +dano e recarga reduzida.`,
+  },
+  {
+    id: 'earth_avalanche',
+    name: 'Avalanche da Montanha',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElement: 'terra',
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu • Terra] Rochas colossais rolam esmagando inimigos em linha.'
+        : lvl === 5
+          ? '[Anbu • Terra] Marco I: rochas fragmentam em estilhaços ao impactar.'
+          : lvl === 10
+            ? '[Anbu • Terra] DESLIZAMENTO: avalanche simultânea nas 4 direções!'
+            : `[Anbu • Terra] Nível ${lvl}: mais rochas, +dano sísmico e recarga menor.`,
+  },
+  {
+    id: 'lightning_judgment',
+    name: 'Julgamento do Trovão',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElement: 'raio',
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu • Raio] Pilar de raio massivo cai sobre o maior grupo inimigo.'
+        : lvl === 5
+          ? '[Anbu • Raio] Marco I: pilar elétrico persiste por 2s fulminando a área.'
+          : lvl === 10
+            ? '[Anbu • Raio] CÉU PARTIDO: 5 pilares de julgamento simultâneos!'
+            : `[Anbu • Raio] Nível ${lvl}: pilares mais largos, +dano e recarga reduzida.`,
+  },
+  {
+    id: 'wind_thousand_cuts',
+    name: 'Mil Cortes do Céu',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredElement: 'vento',
+    minLevel: 45,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Anbu • Vento] Centenas de cortes cortam a arena por 1,5s.'
+        : lvl === 5
+          ? '[Anbu • Vento] Marco I: tempestade de cortes estendida para 2,5s.'
+          : lvl === 10
+            ? '[Anbu • Vento] CÉU CORTANTE: cortes aplicam sangramento contínuo letal!'
+            : `[Anbu • Vento] Nível ${lvl}: mais cortes por segundo e +dano.`,
+  },
+  // --- Fusões Triplas (Kage — Nv. 60+, 1 por run) ---
+  {
+    id: 'triple_dust',
+    name: 'Fusão Tripla: Poeira (Partícula)',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'terra', 'vento'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Terra+Vento] Prisma geométrico de desintegração com altíssimo dano em área.'
+        : lvl === 10
+          ? '[Fogo+Terra+Vento] DESINTEGRAÇÃO ABSOLUTA: prisma colossal (+80% Ultimate Suprema)!'
+          : `[Fogo+Terra+Vento] Nível ${lvl}: prisma maior, dano extremo e recarga reduzida.`,
+  },
+  {
+    id: 'triple_glacial_cyclone',
+    name: 'Fusão Tripla: Ciclone Glacial',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['agua', 'vento', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água+Vento+Raio] Ciclone que puxa, congela e eletrifica hordas.'
+        : lvl === 10
+          ? '[Água+Vento+Raio] TEMPESTADE ZERO ABSOLUTO: ciclone gigante (+80% Ultimate Suprema)!'
+          : `[Água+Vento+Raio] Nível ${lvl}: ciclone mais amplo, congelamento e choque maiores.`,
+  },
+  {
+    id: 'triple_tectonic_eruption',
+    name: 'Fusão Tripla: Erupção Tectônica',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'agua', 'terra'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Água+Terra] O chão racha e jorra vapor e magma em linhas radiais.'
+        : lvl === 10
+          ? '[Fogo+Água+Terra] CATACLISMO VULCÂNICO: 8 fissuras incandescentes (+80% Ultimate Suprema)!'
+          : `[Fogo+Água+Terra] Nível ${lvl}: mais fissuras radiais, +dano de magma e vapor.`,
+  },
+  {
+    id: 'triple_seismic_meteor',
+    name: 'Fusão Tripla: Meteoro Sísmico',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'terra', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Terra+Raio] Meteoro carregado cai com onda de choque elétrica.'
+        : lvl === 10
+          ? '[Fogo+Terra+Raio] EXTINÇÃO ESTELAR: meteoros duplos eletrificados (+80% Ultimate Suprema)!'
+          : `[Fogo+Terra+Raio] Nível ${lvl}: impacto mais amplo, atordoamento e +dano.`,
+  },
+  {
+    id: 'triple_phoenix_bolt',
+    name: 'Fusão Tripla: Fênix Relâmpago',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'vento', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Vento+Raio] Ave de plasma atravessa a arena em zigue-zague fulminante.'
+        : lvl === 10
+          ? '[Fogo+Vento+Raio] RENASCER DO PLASMA: 3 fênix varrem a arena (+80% Ultimate Suprema)!'
+          : `[Fogo+Vento+Raio] Nível ${lvl}: mais saltos em zigue-zague e +dano de plasma.`,
+  },
+  {
+    id: 'triple_boiling_tempest',
+    name: 'Fusão Tripla: Tempestade Fervente',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'agua', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Água+Raio] Nuvem de vapor escaldante descarrega raios contínuos.'
+        : lvl === 10
+          ? '[Fogo+Água+Raio] DILÚVIO SOLAR: nuvem tempestuosa gigante (+80% Ultimate Suprema)!'
+          : `[Fogo+Água+Raio] Nível ${lvl}: nuvem maior, mais relâmpagos e +dano.`,
+  },
+  {
+    id: 'triple_scalding_mist',
+    name: 'Fusão Tripla: Névoa Escaldante',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['fogo', 'agua', 'vento'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Fogo+Água+Vento] Furacão de vapor derrete inimigos e espalha queimadura.'
+        : lvl === 10
+          ? '[Fogo+Água+Vento] VÓRTICE DE VAPOR: furacão escaldante amplo (+80% Ultimate Suprema)!'
+          : `[Fogo+Água+Vento] Nível ${lvl}: furacão mais largo e queimadura intensificada.`,
+  },
+  {
+    id: 'triple_frozen_forest',
+    name: 'Fusão Tripla: Floresta Glacial',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['agua', 'terra', 'vento'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água+Terra+Vento] Árvores de gelo brotam prendendo e estilhaçando em cadeia.'
+        : lvl === 10
+          ? '[Água+Terra+Vento] BOSQUE DE CRISTAL: estilhaços glaciais em cadeia (+80% Ultimate Suprema)!'
+          : `[Água+Terra+Vento] Nível ${lvl}: mais árvores glaciais, +dano e congelamento.`,
+  },
+  {
+    id: 'triple_storm_swamp',
+    name: 'Fusão Tripla: Pântano Tempestuoso',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['agua', 'terra', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Água+Terra+Raio] Pântano eletrificado prende e paralisa hordas continuamente.'
+        : lvl === 10
+          ? '[Água+Terra+Raio] ABISMO ELÉTRICO: pântano gigante paralisante (+80% Ultimate Suprema)!'
+          : `[Água+Terra+Raio] Nível ${lvl}: área maior, paralisia mais longa e +dano.`,
+  },
+  {
+    id: 'triple_iron_tempest',
+    name: 'Fusão Tripla: Tempestade de Ferro',
+    school: 'fusao_tripla',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: true,
+    requiredTripleElements: ['terra', 'vento', 'raio'],
+    minLevel: 60,
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Terra+Vento+Raio] Fragmentos metálicos magnetizados orbitam e disparam.'
+        : lvl === 10
+          ? '[Terra+Vento+Raio] TEMPESTADE MAGNÉTICA: enxame de lâminas de ferro (+80% Ultimate Suprema)!'
+          : `[Terra+Vento+Raio] Nível ${lvl}: mais fragmentos magnetizados e +dano.`,
   },
   {
     id: 'passive_vitality',

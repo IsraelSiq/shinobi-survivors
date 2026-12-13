@@ -1,10 +1,16 @@
-import { ELEMENT_BY_ID, FUSION_SKILL_IDS, SKILL_DEFINITIONS } from './config';
+import {
+  ELEMENT_BY_ID,
+  FUSION_SKILL_IDS,
+  SKILL_DEFINITIONS,
+  TRIPLE_FUSION_SKILL_IDS,
+} from './config';
 import type {
   ElementId,
   EnemyArchetype,
   FusionSkillId,
   PlayerStats,
   SkillLevels,
+  TripleFusionSkillId,
 } from './types';
 
 export const ULTIMATE_MAX_CHARGE = 100;
@@ -16,7 +22,8 @@ export interface UltimateDefinition {
   hex: string;
   damageMultiplier: number;
   isFused: boolean;
-  fusionId: FusionSkillId | null;
+  isSupreme?: boolean;
+  fusionId: FusionSkillId | TripleFusionSkillId | null;
 }
 
 export function hasElementJutsuAtLevel(
@@ -44,9 +51,14 @@ export function isDualFusionUnlocked(
   );
 }
 
+export function getAnbuFusionBonusMultiplier(stats: PlayerStats): number {
+  return stats.level >= 45 ? 1.25 : 1;
+}
+
 export function getFusionSynergyMultiplier(
   fusionId: FusionSkillId,
-  skills: SkillLevels
+  skills: SkillLevels,
+  stats?: PlayerStats
 ): number {
   const def = SKILL_DEFINITIONS.find((d) => d.id === fusionId);
   if (!def?.requiredElements) return 1;
@@ -57,7 +69,80 @@ export function getFusionSynergyMultiplier(
     );
     if (hasMaxed) maxedSources += 1;
   }
-  return Number((1 + maxedSources * 0.1).toFixed(2));
+  const anbuBonus = stats ? getAnbuFusionBonusMultiplier(stats) : 1;
+  return Number(((1 + maxedSources * 0.1) * anbuBonus).toFixed(2));
+}
+
+export function hasAnyTripleFusion(skills: SkillLevels): boolean {
+  return TRIPLE_FUSION_SKILL_IDS.some((id) => skills[id] > 0);
+}
+
+export function isTripleFusionUnlocked(
+  requiredTripleElements: [ElementId, ElementId, ElementId],
+  skills: SkillLevels,
+  stats: PlayerStats,
+  minLevel = 60
+): boolean {
+  if (stats.level < minLevel) return false;
+  if (hasAnyTripleFusion(skills)) return false;
+  if (!requiredTripleElements.every((el) => stats.elements.includes(el))) {
+    return false;
+  }
+
+  // Must have at least one Dual Fusion made of 2 of the 3 elements at Lv >= 5
+  // AND at least one jutsu of the remaining 3rd element at Lv >= 5.
+  for (const fusionId of FUSION_SKILL_IDS) {
+    if (skills[fusionId] < 5) continue;
+    const def = SKILL_DEFINITIONS.find((d) => d.id === fusionId);
+    if (!def?.requiredElements) continue;
+    const [a, b] = def.requiredElements;
+    if (
+      requiredTripleElements.includes(a) &&
+      requiredTripleElements.includes(b)
+    ) {
+      const thirdEl = requiredTripleElements.find((el) => el !== a && el !== b);
+      if (thirdEl && hasElementJutsuAtLevel(skills, thirdEl, 5)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function getTripleFusionSynergyMultiplier(
+  tripleId: TripleFusionSkillId,
+  skills: SkillLevels,
+  stats?: PlayerStats
+): number {
+  const def = SKILL_DEFINITIONS.find((d) => d.id === tripleId);
+  if (!def?.requiredTripleElements) return 1;
+  let maxedSources = 0;
+  for (const el of def.requiredTripleElements) {
+    const hasMaxed = SKILL_DEFINITIONS.some(
+      (s) => s.requiredElement === el && skills[s.id] >= 10
+    );
+    if (hasMaxed) maxedSources += 1;
+  }
+  const hasMaxDual = FUSION_SKILL_IDS.some((fid) => {
+    if (skills[fid] < 10) return false;
+    const fdef = SKILL_DEFINITIONS.find((d) => d.id === fid);
+    return (
+      !!fdef?.requiredElements &&
+      fdef.requiredElements.every((e) => def.requiredTripleElements!.includes(e))
+    );
+  });
+  if (hasMaxDual) maxedSources += 1;
+  const anbuBonus = stats ? getAnbuFusionBonusMultiplier(stats) : 1;
+  return Number(((1 + maxedSources * 0.12) * anbuBonus).toFixed(2));
+}
+
+export function getActiveMaxTripleFusion(
+  skills: SkillLevels
+): TripleFusionSkillId | null {
+  for (const id of TRIPLE_FUSION_SKILL_IDS) {
+    if (skills[id] >= 10) return id;
+  }
+  return null;
 }
 
 export function getPrimaryElement(
@@ -106,10 +191,28 @@ export function getUltimateDefinition(
   stats: PlayerStats
 ): UltimateDefinition {
   const primary = getPrimaryElement(skills, stats);
+  const maxTriple = getActiveMaxTripleFusion(skills);
   const maxFusion = getActiveMaxFusion(skills);
   const base = primary
     ? ULTIMATE_BY_ELEMENT[primary]
     : { name: 'Tempestade de Kunais', color: 0xe2e8f0, hex: '#e2e8f0' };
+
+  if (maxTriple) {
+    const tripleDef = SKILL_DEFINITIONS.find((d) => d.id === maxTriple);
+    const label = tripleDef
+      ? tripleDef.name.replace('Fusão Tripla: ', '')
+      : 'Suprema';
+    return {
+      element: primary,
+      name: `${base.name} (${label})`,
+      color: 0xfacc15,
+      hex: '#facc15',
+      damageMultiplier: 1.8,
+      isFused: true,
+      isSupreme: true,
+      fusionId: maxTriple,
+    };
+  }
 
   if (maxFusion) {
     const fusionDef = SKILL_DEFINITIONS.find((d) => d.id === maxFusion);
@@ -121,6 +224,7 @@ export function getUltimateDefinition(
       hex: '#e879f9',
       damageMultiplier: 1.5,
       isFused: true,
+      isSupreme: false,
       fusionId: maxFusion,
     };
   }
@@ -132,6 +236,7 @@ export function getUltimateDefinition(
     hex: primary ? ELEMENT_BY_ID[primary].hex : base.hex,
     damageMultiplier: 1,
     isFused: false,
+    isSupreme: false,
     fusionId: null,
   };
 }

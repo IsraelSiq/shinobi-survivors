@@ -16,7 +16,11 @@ import type {
   SkillLevels,
   UpgradeOption,
 } from './types';
-import { isDualFusionUnlocked } from './ultimate';
+import {
+  hasAnyTripleFusion,
+  isDualFusionUnlocked,
+  isTripleFusionUnlocked,
+} from './ultimate';
 
 export function createInitialSkillLevels(): SkillLevels {
   return {
@@ -29,6 +33,13 @@ export function createInitialSkillLevels(): SkillLevels {
     ninjutsu_earth_spikes: 0,
     ninjutsu_lightning: 0,
     ninjutsu_wind_blade: 0,
+    taijutsu_meteor_heel: 0,
+    genjutsu_pale_moon: 0,
+    fire_solar_crown: 0,
+    water_leviathan: 0,
+    earth_avalanche: 0,
+    lightning_judgment: 0,
+    wind_thousand_cuts: 0,
     fusion_wood: 0,
     fusion_ice: 0,
     fusion_storm: 0,
@@ -39,6 +50,16 @@ export function createInitialSkillLevels(): SkillLevels {
     fusion_magnetism: 0,
     fusion_blast: 0,
     fusion_electric_typhoon: 0,
+    triple_dust: 0,
+    triple_glacial_cyclone: 0,
+    triple_tectonic_eruption: 0,
+    triple_seismic_meteor: 0,
+    triple_phoenix_bolt: 0,
+    triple_boiling_tempest: 0,
+    triple_scalding_mist: 0,
+    triple_frozen_forest: 0,
+    triple_storm_swamp: 0,
+    triple_iron_tempest: 0,
     passive_vitality: 0,
     passive_shadow_step: 0,
     passive_magnet: 0,
@@ -109,8 +130,33 @@ export function countActiveJutsus(skills: SkillLevels): number {
   return count;
 }
 
+export function countNonTripleJutsus(skills: SkillLevels): number {
+  let count = 0;
+  for (const def of SKILL_DEFINITIONS) {
+    if (def.consumesJutsuSlot && !def.requiredTripleElements && skills[def.id] > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export function getMaxJutsuSlots(rank: ShinobiRankId): number {
   return RANK_BY_ID[rank].maxJutsuSlots;
+}
+
+export function canEquipNewJutsu(
+  def: (typeof SKILL_DEFINITIONS)[number],
+  skills: SkillLevels,
+  stats: PlayerStats
+): boolean {
+  if (!def.consumesJutsuSlot || skills[def.id] > 0) return true;
+  const maxSlots = getMaxJutsuSlots(stats.rank);
+  if (def.requiredTripleElements) {
+    return !hasAnyTripleFusion(skills) && countActiveJutsus(skills) < maxSlots;
+  }
+  // At Kage (7 slots), the 7th slot is reserved exclusively for a Triple Fusion.
+  const regularSlotCap = Math.min(6, maxSlots);
+  return countNonTripleJutsus(skills) < regularSlotCap;
 }
 
 export function xpForLevel(level: number): number {
@@ -192,17 +238,19 @@ export function rollUpgradeOptions(
   skills: SkillLevels,
   stats: PlayerStats,
   count = 3,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  opts: {
+    guaranteeAnbuTier?: boolean;
+    guaranteeDualFusion?: boolean;
+    guaranteeTripleFusion?: boolean;
+  } = {}
 ): UpgradeOption[] {
-  const usedSlots = countActiveJutsus(skills);
-  const maxSlots = getMaxJutsuSlots(stats.rank);
-  const slotsFull = usedSlots >= maxSlots;
-
   const available = SKILL_DEFINITIONS.filter((def) => {
     const current = skills[def.id];
     if (current >= def.maxLevel) return false;
     // Special cards can only be unlocked (Lv.0 -> Lv.1) via Sealed Scrolls from Dynamic Events
     if (def.specialCategory && current === 0) return false;
+    if (def.minLevel && current === 0 && stats.level < def.minLevel) return false;
     if (def.requiredElement && !stats.elements.includes(def.requiredElement)) return false;
     if (
       def.requiredElements &&
@@ -211,23 +259,30 @@ export function rollUpgradeOptions(
     ) {
       return false;
     }
-    if (def.consumesJutsuSlot && current === 0 && slotsFull) return false;
+    if (
+      def.requiredTripleElements &&
+      current === 0 &&
+      !isTripleFusionUnlocked(def.requiredTripleElements, skills, stats, def.minLevel ?? 60)
+    ) {
+      return false;
+    }
+    if (!canEquipNewJutsu(def, skills, stats)) return false;
     return true;
   });
 
   const pool = [...available];
   const chosen: UpgradeOption[] = [];
 
-  while (chosen.length < count && pool.length > 0) {
-    const idx = Math.floor(rng() * pool.length);
-    const def = pool.splice(idx, 1)[0];
+  const toOption = (def: (typeof SKILL_DEFINITIONS)[number]): UpgradeOption => {
     const nextLevel = skills[def.id] + 1;
     const meta = SCHOOL_META[def.school];
     const elMeta = def.requiredElement ? ELEMENT_BY_ID[def.requiredElement] : undefined;
-    const fusionLabel = def.requiredElements
-      ? `${meta.label} • ${ELEMENT_BY_ID[def.requiredElements[0]].name}+${ELEMENT_BY_ID[def.requiredElements[1]].name}`
-      : null;
-    chosen.push({
+    const fusionLabel = def.requiredTripleElements
+      ? `${meta.label} • ${ELEMENT_BY_ID[def.requiredTripleElements[0]].name}+${ELEMENT_BY_ID[def.requiredTripleElements[1]].name}+${ELEMENT_BY_ID[def.requiredTripleElements[2]].name}`
+      : def.requiredElements
+        ? `${meta.label} • ${ELEMENT_BY_ID[def.requiredElements[0]].name}+${ELEMENT_BY_ID[def.requiredElements[1]].name}`
+        : null;
+    return {
       id: def.id,
       name: def.name,
       school: def.school,
@@ -238,7 +293,49 @@ export function rollUpgradeOptions(
       description: def.describe(nextLevel),
       element: def.requiredElement,
       specialCategory: def.specialCategory,
-    });
+    };
+  };
+
+  if (opts.guaranteeTripleFusion && chosen.length < count) {
+    const tripleCandidates = pool.filter(
+      (def) => !!def.requiredTripleElements && skills[def.id] === 0
+    );
+    if (tripleCandidates.length > 0) {
+      const picked = tripleCandidates[Math.floor(rng() * tripleCandidates.length)];
+      const idx = pool.indexOf(picked);
+      if (idx >= 0) pool.splice(idx, 1);
+      chosen.push(toOption(picked));
+    }
+  }
+
+  if (opts.guaranteeDualFusion && chosen.length < count) {
+    const dualCandidates = pool.filter(
+      (def) => !!def.requiredElements && skills[def.id] === 0
+    );
+    if (dualCandidates.length > 0) {
+      const picked = dualCandidates[Math.floor(rng() * dualCandidates.length)];
+      const idx = pool.indexOf(picked);
+      if (idx >= 0) pool.splice(idx, 1);
+      chosen.push(toOption(picked));
+    }
+  }
+
+  if (opts.guaranteeAnbuTier && chosen.length < count) {
+    const anbuCandidates = pool.filter(
+      (def) => def.minLevel === 45 && skills[def.id] === 0
+    );
+    if (anbuCandidates.length > 0) {
+      const picked = anbuCandidates[Math.floor(rng() * anbuCandidates.length)];
+      const idx = pool.indexOf(picked);
+      if (idx >= 0) pool.splice(idx, 1);
+      chosen.push(toOption(picked));
+    }
+  }
+
+  while (chosen.length < count && pool.length > 0) {
+    const idx = Math.floor(rng() * pool.length);
+    const def = pool.splice(idx, 1)[0];
+    chosen.push(toOption(def));
   }
 
   return chosen;
@@ -252,9 +349,11 @@ export function applyUpgrade(
   const def = SKILL_DEFINITIONS.find((d) => d.id === id);
   if (!def || skills[id] >= def.maxLevel) return;
 
-  if (def.consumesJutsuSlot && skills[id] === 0) {
-    if (countActiveJutsus(skills) >= getMaxJutsuSlots(stats.rank)) return;
+  if (def.requiredTripleElements && skills[id] === 0 && hasAnyTripleFusion(skills)) {
+    return;
   }
+
+  if (!canEquipNewJutsu(def, skills, stats)) return;
 
   skills[id] += 1;
 

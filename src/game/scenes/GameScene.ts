@@ -10,12 +10,14 @@ import {
   spawnArtVfx,
 } from '../art';
 import {
+  ANBU_SKILL_IDS,
   ELEMENT_BY_ID,
   ENEMY_ARCHETYPES,
   FUSION_SKILL_IDS,
   PLAYER_BASE,
   RANK_BY_ID,
   SKILL_BY_ID,
+  TRIPLE_FUSION_SKILL_IDS,
   WORLD_SIZE,
 } from '../config';
 import {
@@ -28,6 +30,7 @@ import {
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
 import type {
+  AnbuSkillId,
   DynamicEventId,
   ElementDefinition,
   EnemyArchetype,
@@ -36,6 +39,7 @@ import type {
   RunConditionState,
   SaveData,
   SkillLevels,
+  TripleFusionSkillId,
   UpgradeOption,
 } from '../types';
 import {
@@ -44,7 +48,9 @@ import {
   addUltimateChargeFromDamage,
   addUltimateChargeFromKill,
   getFusionSynergyMultiplier,
+  getTripleFusionSynergyMultiplier,
   getUltimateDefinition,
+  hasAnyTripleFusion,
 } from '../ultimate';
 import {
   addXp,
@@ -56,6 +62,7 @@ import {
   getAvailableElementChoices,
   getMaxJutsuSlots,
   getPendingElementChoices,
+  getRankForLevel,
   rollUpgradeOptions,
 } from '../upgrades';
 
@@ -88,6 +95,8 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   nextPoisonTickMs: number;
   knockbackUntil: number;
   hitFlashUntil: number;
+  paleMoonUntilMs?: number;
+  paleMoonAccumDmg?: number;
   isEventPillar?: boolean;
   isEventRogue?: boolean;
 }
@@ -159,6 +168,7 @@ export class GameScene extends Phaser.Scene {
     I: Phaser.Input.Keyboard.Key;
     U: Phaser.Input.Keyboard.Key;
     F: Phaser.Input.Keyboard.Key;
+    K: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -190,8 +200,18 @@ export class GameScene extends Phaser.Scene {
   private nextFusionMs: Record<FusionSkillId, number> = Object.fromEntries(
     FUSION_SKILL_IDS.map((id) => [id, 1400])
   ) as Record<FusionSkillId, number>;
+  private nextAnbuMs: Record<AnbuSkillId, number> = Object.fromEntries(
+    ANBU_SKILL_IDS.map((id) => [id, 1600])
+  ) as Record<AnbuSkillId, number>;
+  private nextTripleFusionMs: Record<TripleFusionSkillId, number> = Object.fromEntries(
+    TRIPLE_FUSION_SKILL_IDS.map((id) => [id, 1500])
+  ) as Record<TripleFusionSkillId, number>;
+  private pendingGuaranteedAnbu = false;
+  private pendingGuaranteedDual = false;
+  private pendingGuaranteedTriple = false;
   private groundZones: GroundZone[] = [];
   private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
+  private pendingPaleMoonBursts: { targets: EnemyEntity[]; detonateAtMs: number; minDamage: number }[] = [];
   private isFiringUltimate = false;
   private cloneSprites: Phaser.GameObjects.Image[] = [];
   private toadSprite: Phaser.GameObjects.Sprite | null = null;
@@ -381,6 +401,7 @@ export class GameScene extends Phaser.Scene {
       I: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.I),
       U: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.U),
       F: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.F),
+      K: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.K),
     };
 
     this.setupVirtualJoystick();
@@ -610,7 +631,7 @@ export class GameScene extends Phaser.Scene {
       .setVisible(false);
 
     this.debugHudText = this.add
-      .text(16, 0, '[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão', {
+      .text(16, 0, '[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage', {
         fontSize: '11px',
         fontStyle: 'bold',
         color: '#fde047',
@@ -668,8 +689,22 @@ export class GameScene extends Phaser.Scene {
     this.dodgeBtnLabel.setPosition(w - 58, h - 62);
     this.ultimateBtnBg.setPosition(w - 142, h - 62);
     this.ultimateBtnLabel.setPosition(w - 142, h - 62);
-    this.eventHudText.setPosition(w / 2, narrow ? 48 : 52);
-    this.debugHudText.setPosition(16, h - 12);
+    this.eventHudText.setFontSize(narrow ? '11px' : '12px');
+    this.eventHudText.setWordWrapWidth(Math.max(200, w - 24), true);
+    this.eventHudText.setPosition(w / 2, narrow ? 92 : 52);
+    if (w < 420) {
+      this.debugHudText
+        .setFontSize('9px')
+        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage')
+        .setWordWrapWidth(Math.max(130, w - 185), true)
+        .setPosition(8, h - 8);
+    } else {
+      this.debugHudText
+        .setFontSize('11px')
+        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage')
+        .setWordWrapWidth(Math.max(220, w - 200), true)
+        .setPosition(16, h - 12);
+    }
 
     this.refreshHud();
     if (this.phase === 'title') this.showTitleOverlay();
@@ -707,6 +742,15 @@ export class GameScene extends Phaser.Scene {
     for (const id of FUSION_SKILL_IDS) {
       this.nextFusionMs[id] = 1400;
     }
+    for (const id of ANBU_SKILL_IDS) {
+      this.nextAnbuMs[id] = 1600;
+    }
+    for (const id of TRIPLE_FUSION_SKILL_IDS) {
+      this.nextTripleFusionMs[id] = 1500;
+    }
+    this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedDual = false;
+    this.pendingGuaranteedTriple = false;
     this.isFiringUltimate = false;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
@@ -768,6 +812,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.groundZones = [];
     this.pendingMagnetBlasts = [];
+    this.pendingPaleMoonBursts = [];
   }
 
   update(_time: number, delta: number): void {
@@ -843,6 +888,7 @@ export class GameScene extends Phaser.Scene {
       const gained = addXp(this.stats, this.stats.xpToNext);
       if (this.stats.rank !== prevRank) {
         const rankInfo = RANK_BY_ID[this.stats.rank];
+        if (this.stats.rank === 'anbu') this.pendingGuaranteedAnbu = true;
         this.showBanner(`PATENTE PROMOVIDA: ${rankInfo.label.toUpperCase()}!`, rankInfo.color);
       }
       if (gained > 0) {
@@ -858,18 +904,73 @@ export class GameScene extends Phaser.Scene {
       addUltimateCharge(this.stats, ULTIMATE_MAX_CHARGE);
       this.showBanner('DEBUG: ULTIMATE 100% CARREGADA!', '#e879f9');
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.F)) {
-      // Boost chosen elemental jutsus to Lv.5 and ensure Jounin Lv.25 for fast Dual Fusion testing
+      // Ensure Jounin Lv.25, 2 elements, and their signature jutsus at Lv.5 for immediate Dual Fusion testing
       if (this.stats.level < 25) {
-        const diff = 25 - this.stats.level;
         this.stats.level = 25;
-        this.stats.rank = 'jounin';
-        this.pendingLevelUps += Math.min(diff, 2);
+        this.stats.rank = getRankForLevel(this.stats.level);
+      }
+      const defaults: Array<'fogo' | 'terra' | 'agua' | 'raio' | 'vento'> = [
+        'fogo',
+        'terra',
+        'agua',
+        'raio',
+        'vento',
+      ];
+      for (const el of defaults) {
+        if (this.stats.elements.length >= 2) break;
+        if (!this.stats.elements.includes(el)) {
+          chooseElement(this.skills, this.stats, el);
+        }
       }
       for (const el of this.stats.elements) {
         const sig = ELEMENT_BY_ID[el].signatureSkill;
         if (this.skills[sig] < 5) this.skills[sig] = 5;
       }
+      this.pendingGuaranteedDual = true;
+      this.pendingLevelUps = Math.max(this.pendingLevelUps, 1);
       this.showBanner('DEBUG: JOUNIN + ELEMENTAIS NV.5 PRONTOS!', '#e879f9');
+      this.openNextProgressionModal();
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.K)) {
+      // Ensure Kage Lv.60, 3 elements, 1 Dual Fusion Lv.5, and 3rd element jutsu Lv.5 for Triple Fusion testing
+      if (this.stats.level < 60) {
+        this.stats.level = 60;
+        this.stats.rank = getRankForLevel(this.stats.level);
+      }
+      const kageDefaults: Array<'fogo' | 'terra' | 'vento' | 'agua' | 'raio'> = [
+        'fogo',
+        'terra',
+        'vento',
+        'agua',
+        'raio',
+      ];
+      for (const el of kageDefaults) {
+        if (this.stats.elements.length >= 3) break;
+        if (!this.stats.elements.includes(el)) {
+          chooseElement(this.skills, this.stats, el);
+        }
+      }
+      for (const el of this.stats.elements) {
+        const sig = ELEMENT_BY_ID[el].signatureSkill;
+        if (this.skills[sig] < 5) this.skills[sig] = 5;
+      }
+      // Guarantee at least one Dual Fusion matching 2 of the chosen elements is Lv.5+
+      const hasReadyDual = FUSION_SKILL_IDS.some((fid) => {
+        if (this.skills[fid] < 5) return false;
+        const req = SKILL_BY_ID[fid].requiredElements;
+        return !!req && req.every((e) => this.stats.elements.includes(e));
+      });
+      if (!hasReadyDual) {
+        const matchingDual = FUSION_SKILL_IDS.find((fid) => {
+          const req = SKILL_BY_ID[fid].requiredElements;
+          return !!req && req.every((e) => this.stats.elements.includes(e));
+        });
+        if (matchingDual) this.skills[matchingDual] = 5;
+      }
+      if (!hasAnyTripleFusion(this.skills)) {
+        this.pendingGuaranteedTriple = true;
+        this.pendingLevelUps = Math.max(this.pendingLevelUps, 1);
+      }
+      this.showBanner('DEBUG: KAGE NV.60 + FUSÃO TRIPLA LIBERADA!', '#facc15');
       this.openNextProgressionModal();
     }
   }
@@ -1166,6 +1267,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.activeEvent = ev;
+    this.refreshHud();
     this.showBanner(`EVENTO: ${def.title.toUpperCase()}!`, def.accentHex);
   }
 
@@ -1516,8 +1618,10 @@ export class GameScene extends Phaser.Scene {
       this.triggerReaperSeal(lvl);
     }
 
-    // 14. Fusões Duplas (Jounin)
+    // 14. Fusões Duplas (Jounin), Técnicas Anbu (Nv.45) e Fusões Triplas (Kage)
     this.updateDualFusions(cdMult);
+    this.updateAnbuSkills(cdMult);
+    this.updateTripleFusions(cdMult);
     this.updateGroundZones();
     this.updatePendingMagnetBlasts();
   }
@@ -1557,8 +1661,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addGroundZone(zone: Omit<GroundZone, 'visual' | 'nextTickMs'>, stroke: number): void {
+    const visualRadius = Math.min(zone.radius, Math.max(this.scale.width, this.scale.height) * 0.85);
     const visual = this.add
-      .circle(zone.x, zone.y, zone.radius, zone.color, 0.22)
+      .circle(zone.x, zone.y, visualRadius, zone.color, 0.22)
       .setStrokeStyle(2.5, stroke, 0.85)
       .setDepth(3);
     this.groundZones.push({ ...zone, visual, nextTickMs: this.elapsedMs });
@@ -1601,17 +1706,38 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePendingMagnetBlasts(): void {
-    if (this.pendingMagnetBlasts.length === 0) return;
-    const remaining: typeof this.pendingMagnetBlasts = [];
-    for (const blast of this.pendingMagnetBlasts) {
-      if (this.elapsedMs >= blast.detonateAtMs) {
-        this.spawnFusionBlast(blast.x, blast.y, blast.radius, 0x57534e, 0xe7e5e4);
-        this.hitEnemiesInRadius(blast.x, blast.y, blast.radius, blast.damage, 0xd6d3d1);
-      } else {
-        remaining.push(blast);
+    if (this.pendingMagnetBlasts.length > 0) {
+      const remaining: typeof this.pendingMagnetBlasts = [];
+      for (const blast of this.pendingMagnetBlasts) {
+        if (this.elapsedMs >= blast.detonateAtMs) {
+          this.spawnFusionBlast(blast.x, blast.y, blast.radius, 0x57534e, 0xe7e5e4);
+          this.hitEnemiesInRadius(blast.x, blast.y, blast.radius, blast.damage, 0xd6d3d1);
+        } else {
+          remaining.push(blast);
+        }
       }
+      this.pendingMagnetBlasts = remaining;
     }
-    this.pendingMagnetBlasts = remaining;
+
+    if (this.pendingPaleMoonBursts.length > 0) {
+      const remainingMoon: typeof this.pendingPaleMoonBursts = [];
+      for (const burst of this.pendingPaleMoonBursts) {
+        if (this.elapsedMs >= burst.detonateAtMs) {
+          for (const target of burst.targets) {
+            if (!target.active) continue;
+            const accumulated = target.paleMoonAccumDmg ?? 0;
+            target.paleMoonUntilMs = 0;
+            target.paleMoonAccumDmg = 0;
+            const burstDmg = Math.max(burst.minDamage, Math.round(accumulated * 1.3));
+            this.spawnFusionBlast(target.x, target.y, 64, 0xa855f7, 0xe9d5ff);
+            this.damageEnemy(target, burstDmg, 0xe9d5ff, true, false);
+          }
+        } else {
+          remainingMoon.push(burst);
+        }
+      }
+      this.pendingPaleMoonBursts = remainingMoon;
+    }
   }
 
   private findDensestEnemy(range: number): EnemyEntity | null {
@@ -1669,12 +1795,552 @@ export class GameScene extends Phaser.Scene {
       const lvl = this.skills[id];
       if (lvl <= 0 || this.elapsedMs < this.nextFusionMs[id]) continue;
       const isFinal = lvl >= 10;
-      const synergy = getFusionSynergyMultiplier(id, this.skills);
+      const synergy = getFusionSynergyMultiplier(id, this.skills, this.stats);
       const baseCd = this.getFusionBaseCooldown(id);
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextFusionMs[id] = this.elapsedMs + cooldown;
       const dmg = Math.round(this.getFusionBaseDamage(id) * (1 + (lvl - 1) * 0.16) * synergy);
       this.castFusion(id, lvl, isFinal, dmg);
+    }
+  }
+
+  private updateAnbuSkills(cdMult: number): void {
+    for (const id of ANBU_SKILL_IDS) {
+      const lvl = this.skills[id];
+      if (lvl <= 0 || this.elapsedMs < this.nextAnbuMs[id]) continue;
+      const baseCd =
+        id === 'genjutsu_pale_moon' || id === 'wind_thousand_cuts'
+          ? 14000
+          : id === 'water_leviathan' || id === 'earth_avalanche'
+            ? 12000
+            : id === 'taijutsu_meteor_heel'
+              ? 8000
+              : 10000;
+      const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
+      this.nextAnbuMs[id] = this.elapsedMs + cooldown;
+      this.castAnbuSkill(id, lvl);
+    }
+  }
+
+  private applyAreaHit(
+    x: number,
+    y: number,
+    radius: number,
+    damage: number,
+    color: number,
+    opts: { knockback?: number; stunMs?: number; slowMs?: number; burn?: boolean } = {}
+  ): number {
+    let hitCount = 0;
+    this.hitEnemiesInRadius(x, y, radius, damage, color, (enemy) => {
+      hitCount += 1;
+      if (opts.stunMs && !enemy.archetype.isBoss) {
+        enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + opts.stunMs);
+      }
+      if (opts.slowMs) {
+        enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + opts.slowMs);
+      }
+      if (opts.burn) {
+        enemy.burnUntil = Math.max(enemy.burnUntil, this.elapsedMs + 3000);
+      }
+      if (opts.knockback && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+        const ang = Phaser.Math.Angle.Between(x, y, enemy.x, enemy.y);
+        enemy.setVelocity(Math.cos(ang) * opts.knockback, Math.sin(ang) * opts.knockback);
+        enemy.knockbackUntil = Math.max(enemy.knockbackUntil, this.elapsedMs + 180);
+      }
+    });
+    return hitCount;
+  }
+
+  private castAnbuSkill(id: AnbuSkillId, lvl: number): void {
+    const isMarco1 = lvl >= 5;
+    const isFinal = lvl >= 10;
+    const dmg = Math.round((56 + (lvl - 1) * 14) * (isFinal ? 1.35 : 1));
+    const px = this.player.x;
+    const py = this.player.y;
+
+    switch (id) {
+      case 'taijutsu_meteor_heel': {
+        const target = this.findDensestEnemy(520) ?? this.player;
+        const radius = 155 + lvl * 10;
+        spawnArtVfx(this, 'art_vfx_explosion', 'art_vfx_explosion_play', target.x, target.y, {
+          scale: 2.2,
+          depth: 15,
+          tint: 0x4ade80,
+        });
+        this.spawnFusionBlast(target.x, target.y, radius, 0x22c55e, 0x86efac);
+        this.applyAreaHit(target.x, target.y, radius, dmg, 0x22c55e, {
+          knockback: 260,
+          stunMs: isFinal ? 1000 : 450,
+        });
+        if (isMarco1) {
+          for (let i = 0; i < 4; i++) {
+            const ang = (Math.PI / 2) * i;
+            const ox = target.x + Math.cos(ang) * 115;
+            const oy = target.y + Math.sin(ang) * 115;
+            this.spawnFusionBlast(ox, oy, 85, 0x22c55e, 0x86efac);
+            this.applyAreaHit(ox, oy, 85, Math.round(dmg * 0.65), 0x86efac, {
+              knockback: 180,
+            });
+          }
+        }
+        break;
+      }
+      case 'genjutsu_pale_moon': {
+        const screenRadius = Math.ceil(Math.hypot(this.scale.width, this.scale.height) * 0.65);
+        const radius = isFinal ? Math.max(720, screenRadius) : 260 + lvl * 14;
+        const freezeMs = isFinal ? 3000 : 2000;
+        spawnArtVfx(this, 'art_vfx_summon_circle', 'art_vfx_summon_circle_play', px, py, {
+          scale: isFinal ? 3.2 : 2.1,
+          depth: 8,
+          tint: 0xc084fc,
+          alpha: 0.85,
+        });
+        this.spawnFusionBlast(px, py, Math.min(radius, 420), 0xa855f7, 0xe9d5ff);
+        const frozenTargets: EnemyEntity[] = [];
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active) return true;
+          const d = Phaser.Math.Distance.Between(px, py, enemy.x, enemy.y);
+          if (d <= radius + enemy.archetype.radius) {
+            if (!enemy.archetype.isBoss && !enemy.isEventPillar) {
+              enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + freezeMs);
+              if (isMarco1) {
+                enemy.paleMoonUntilMs = this.elapsedMs + freezeMs;
+                enemy.paleMoonAccumDmg = 0;
+                frozenTargets.push(enemy);
+              }
+            }
+            this.damageEnemy(enemy, Math.round(dmg * 0.7), 0xc084fc, true);
+          }
+          return true;
+        });
+        if (isMarco1 && frozenTargets.length > 0) {
+          this.pendingPaleMoonBursts.push({
+            targets: frozenTargets,
+            detonateAtMs: this.elapsedMs + freezeMs,
+            minDamage: Math.round(dmg * 0.3),
+          });
+        }
+        break;
+      }
+      case 'fire_solar_crown': {
+        const radius = 380 + lvl * 10;
+        spawnArtVfx(this, 'art_vfx_fireball', 'art_vfx_fireball_play', px, py, {
+          scale: 2.6,
+          depth: 14,
+          tint: 0xf97316,
+        });
+        this.spawnFusionBlast(px, py, radius, 0xf97316, 0xfde047);
+        this.applyAreaHit(px, py, radius, dmg, 0xf97316, { burn: true });
+        if (isMarco1) {
+          this.pendingMagnetBlasts.push({
+            x: px,
+            y: py,
+            radius,
+            damage: dmg,
+            detonateAtMs: this.elapsedMs + 500,
+          });
+        }
+        if (isFinal) {
+          this.addGroundZone(
+            {
+              x: px,
+              y: py,
+              radius: 165,
+              damage: Math.round(dmg * 0.45),
+              color: 0xf97316,
+              slowMs: 0,
+              expiresAtMs: this.elapsedMs + 4000,
+              followPlayer: true,
+            },
+            0xfde047
+          );
+        }
+        break;
+      }
+      case 'water_leviathan': {
+        const target = this.findNearestEnemy(780);
+        const angle = target
+          ? Phaser.Math.Angle.Between(px, py, target.x, target.y)
+          : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
+        const passes = isMarco1 ? [angle, angle + Math.PI] : [angle];
+        for (const a of passes) {
+          for (let step = 1; step <= 4; step++) {
+            const sx = px + Math.cos(a) * step * 140;
+            const sy = py + Math.sin(a) * step * 140;
+            spawnArtVfx(this, 'art_vfx_water_wave', 'art_vfx_water_wave_play', sx, sy, {
+              scale: 1.9,
+              rotation: a,
+              depth: 13,
+            });
+            this.applyAreaHit(sx, sy, 115, dmg, 0x0ea5e9, { slowMs: 2500, knockback: 180 });
+          }
+        }
+        if (isFinal) {
+          this.addGroundZone(
+            {
+              x: px,
+              y: py,
+              radius: WORLD_SIZE,
+              damage: Math.round(dmg * 0.25),
+              color: 0x0284c7,
+              slowMs: 2600,
+              expiresAtMs: this.elapsedMs + 5000,
+              followPlayer: true,
+            },
+            0x7dd3fc
+          );
+        }
+        break;
+      }
+      case 'earth_avalanche': {
+        const dirs = isFinal
+          ? [0, Math.PI / 2, Math.PI, -Math.PI / 2]
+          : [Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x)];
+        for (const dir of dirs) {
+          for (let i = 1; i <= 3; i++) {
+            const rx = px + Math.cos(dir) * i * 130;
+            const ry = py + Math.sin(dir) * i * 130;
+            spawnArtVfx(this, 'art_vfx_earth_spikes', 'art_vfx_earth_spikes_play', rx, ry, {
+              scale: 1.8,
+              depth: 13,
+            });
+            this.spawnFusionBlast(rx, ry, 95, 0xd97706, 0xfde68a);
+            this.applyAreaHit(rx, ry, 95, dmg, 0xd97706, {
+              stunMs: isMarco1 ? 750 : 400,
+              knockback: 160,
+            });
+          }
+        }
+        break;
+      }
+      case 'lightning_judgment': {
+        const count = isFinal ? 5 : isMarco1 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const target = this.findDensestEnemy(680) ?? this.findNearestEnemy(680);
+          const tx = target
+            ? target.x + (i === 0 ? 0 : Phaser.Math.Between(-140, 140))
+            : px + Phaser.Math.Between(-180, 180);
+          const ty = target
+            ? target.y + (i === 0 ? 0 : Phaser.Math.Between(-140, 140))
+            : py + Phaser.Math.Between(-180, 180);
+          this.spawnFusionBlast(tx, ty, 125, 0x38bdf8, 0xe0f2fe);
+          this.applyAreaHit(tx, ty, 125, Math.round(dmg * 1.15), 0x38bdf8, { stunMs: 900 });
+          if (isMarco1) {
+            this.addGroundZone(
+              {
+                x: tx,
+                y: ty,
+                radius: 110,
+                damage: Math.round(dmg * 0.35),
+                color: 0x38bdf8,
+                slowMs: 0,
+                stunMs: 400,
+                expiresAtMs: this.elapsedMs + 2000,
+              },
+              0xe0f2fe
+            );
+          }
+        }
+        break;
+      }
+      case 'wind_thousand_cuts': {
+        const duration = isMarco1 ? 2500 : 1500;
+        const radius = 340 + lvl * 12;
+        spawnArtVfx(this, 'art_vfx_wind', 'art_vfx_wind_play', px, py, {
+          scale: 2.6,
+          depth: 14,
+          tint: 0x2dd4bf,
+        });
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6;
+          spawnArtVfx(
+            this,
+            'art_vfx_slash',
+            'art_vfx_slash_play',
+            px + Math.cos(a) * 140,
+            py + Math.sin(a) * 140,
+            { scale: 1.6, rotation: a, depth: 14, tint: 0x5eead4 }
+          );
+        }
+        this.addGroundZone(
+          {
+            x: px,
+            y: py,
+            radius,
+            damage: Math.round(dmg * (isFinal ? 0.55 : 0.4)),
+            color: 0x2dd4bf,
+            slowMs: 0,
+            expiresAtMs: this.elapsedMs + duration,
+            followPlayer: true,
+          },
+          0x99f6e4
+        );
+        break;
+      }
+    }
+  }
+
+  private updateTripleFusions(cdMult: number): void {
+    for (const id of TRIPLE_FUSION_SKILL_IDS) {
+      const lvl = this.skills[id];
+      if (lvl <= 0 || this.elapsedMs < this.nextTripleFusionMs[id]) continue;
+      const isFinal = lvl >= 10;
+      const synergy = getTripleFusionSynergyMultiplier(id, this.skills, this.stats);
+      const baseCd = 3800;
+      const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
+      this.nextTripleFusionMs[id] = this.elapsedMs + cooldown;
+      const dmg = Math.round(88 * (1 + (lvl - 1) * 0.18) * synergy);
+      this.castTripleFusion(id, lvl, isFinal, dmg);
+    }
+  }
+
+  private castTripleFusion(
+    id: TripleFusionSkillId,
+    lvl: number,
+    isFinal: boolean,
+    dmg: number
+  ): void {
+    const px = this.player.x;
+    const py = this.player.y;
+    const target = this.findDensestEnemy(680) ?? this.findNearestEnemy(680);
+    const tx = target ? target.x : px + this.lastMoveDir.x * 160;
+    const ty = target ? target.y : py + this.lastMoveDir.y * 160;
+
+    switch (id) {
+      case 'triple_dust': {
+        // Prisma geométrico de desintegração (Fogo+Terra+Vento)
+        const radius = isFinal ? 240 : 165 + lvl * 8;
+        spawnArtVfx(this, 'art_vfx_summon_circle', 'art_vfx_summon_circle_play', tx, ty, {
+          scale: isFinal ? 2.8 : 2.0,
+          depth: 15,
+          tint: 0xfef08a,
+        });
+        const prism = this.add
+          .rectangle(tx, ty, radius * 1.4, radius * 1.4, 0xfef9c3, 0.35)
+          .setStrokeStyle(4, 0xffffff, 0.95)
+          .setRotation(Math.PI / 4)
+          .setDepth(14);
+        this.tweens.add({
+          targets: prism,
+          scale: 0.15,
+          alpha: 0,
+          rotation: Math.PI * 1.25,
+          duration: 360,
+          onComplete: () => prism.destroy(),
+        });
+        this.applyAreaHit(tx, ty, radius, Math.round(dmg * 1.45), 0xfef08a, {
+          stunMs: 700,
+        });
+        break;
+      }
+      case 'triple_glacial_cyclone': {
+        // Ciclone que puxa, congela e eletrifica (Água+Vento+Raio)
+        const radius = isFinal ? 260 : 190 + lvl * 8;
+        spawnArtVfx(this, 'art_vfx_wind', 'art_vfx_wind_play', tx, ty, {
+          scale: isFinal ? 2.8 : 2.1,
+          depth: 15,
+          tint: 0x67e8f9,
+        });
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active || enemy.isEventPillar) return true;
+          const d = Phaser.Math.Distance.Between(tx, ty, enemy.x, enemy.y);
+          if (d <= radius && d > 18) {
+            const ang = Phaser.Math.Angle.Between(enemy.x, enemy.y, tx, ty);
+            enemy.x += Math.cos(ang) * Math.min(85, d * 0.55);
+            enemy.y += Math.sin(ang) * Math.min(85, d * 0.55);
+          }
+          return true;
+        });
+        this.spawnFusionBlast(tx, ty, radius, 0x67e8f9, 0xe0f2fe);
+        this.applyAreaHit(tx, ty, radius, dmg, 0x67e8f9, {
+          stunMs: isFinal ? 1300 : 850,
+          slowMs: 2600,
+        });
+        break;
+      }
+      case 'triple_tectonic_eruption': {
+        // Fissuras radiais de magma e vapor (Fogo+Água+Terra)
+        const rays = isFinal ? 8 : 5;
+        for (let i = 0; i < rays; i++) {
+          const ang = (Math.PI * 2 * i) / rays;
+          const rx = px + Math.cos(ang) * 145;
+          const ry = py + Math.sin(ang) * 145;
+          spawnArtVfx(this, 'art_vfx_earth_spikes', 'art_vfx_earth_spikes_play', rx, ry, {
+            scale: 1.7,
+            depth: 14,
+            tint: 0xfb923c,
+          });
+          this.addGroundZone(
+            {
+              x: rx,
+              y: ry,
+              radius: 88,
+              damage: Math.round(dmg * 0.4),
+              color: 0xf97316,
+              slowMs: 1200,
+              expiresAtMs: this.elapsedMs + 2600,
+            },
+            0xfdba74
+          );
+          this.applyAreaHit(rx, ry, 100, dmg, 0xfb923c, { burn: true, knockback: 140 });
+        }
+        break;
+      }
+      case 'triple_seismic_meteor': {
+        // Meteoro carregado com onda elétrica (Fogo+Terra+Raio)
+        const count = isFinal ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const mx = tx + (i === 0 ? 0 : Phaser.Math.Between(-150, 150));
+          const my = ty + (i === 0 ? 0 : Phaser.Math.Between(-150, 150));
+          const radius = isFinal ? 225 : 175 + lvl * 6;
+          spawnArtVfx(this, 'art_vfx_explosion', 'art_vfx_explosion_play', mx, my, {
+            scale: 2.5,
+            depth: 15,
+            tint: 0xfacc15,
+          });
+          this.spawnFusionBlast(mx, my, radius, 0xf59e0b, 0xfef08a);
+          this.applyAreaHit(mx, my, radius, Math.round(dmg * 1.3), 0xfacc15, {
+            stunMs: 1100,
+            burn: true,
+            knockback: 240,
+          });
+        }
+        break;
+      }
+      case 'triple_phoenix_bolt': {
+        // Ave de plasma em zigue-zague (Fogo+Vento+Raio)
+        const bolts = isFinal ? 3 : 1;
+        for (let b = 0; b < bolts; b++) {
+          const baseAng = Phaser.Math.Angle.Between(px, py, tx, ty) + (b - (bolts - 1) / 2) * 0.45;
+          for (let step = 1; step <= 4; step++) {
+            const zig = (step % 2 === 0 ? 1 : -1) * 0.25;
+            const sx = px + Math.cos(baseAng + zig) * step * 130;
+            const sy = py + Math.sin(baseAng + zig) * step * 130;
+            spawnArtVfx(this, 'art_vfx_fireball', 'art_vfx_fireball_play', sx, sy, {
+              scale: 1.8,
+              rotation: baseAng + zig,
+              depth: 14,
+              tint: 0xf472b6,
+            });
+            this.applyAreaHit(sx, sy, 110, dmg, 0xf472b6, { burn: true, stunMs: 450 });
+          }
+        }
+        break;
+      }
+      case 'triple_boiling_tempest': {
+        // Nuvem de vapor descarrega raios contínuos (Fogo+Água+Raio)
+        const radius = isFinal ? 240 : 180 + lvl * 6;
+        spawnArtVfx(this, 'art_vfx_smoke_puff', 'art_vfx_smoke_puff_play', tx, ty, {
+          scale: 2.6,
+          depth: 13,
+          tint: 0x38bdf8,
+        });
+        this.addGroundZone(
+          {
+            x: tx,
+            y: ty,
+            radius,
+            damage: Math.round(dmg * 0.48),
+            color: 0x38bdf8,
+            slowMs: 1400,
+            stunMs: 450,
+            expiresAtMs: this.elapsedMs + 3200,
+          },
+          0xe0f2fe
+        );
+        this.applyAreaHit(tx, ty, radius, dmg, 0x38bdf8, { stunMs: 650, burn: true });
+        break;
+      }
+      case 'triple_scalding_mist': {
+        // Furacão de vapor que derrete e espalha queimadura (Fogo+Água+Vento)
+        const radius = isFinal ? 260 : 200 + lvl * 8;
+        spawnArtVfx(this, 'art_vfx_wind', 'art_vfx_wind_play', px, py, {
+          scale: 2.5,
+          depth: 13,
+          tint: 0xfda4af,
+        });
+        this.addGroundZone(
+          {
+            x: px,
+            y: py,
+            radius,
+            damage: Math.round(dmg * 0.45),
+            color: 0xf43f5e,
+            slowMs: 1500,
+            expiresAtMs: this.elapsedMs + 3200,
+            followPlayer: true,
+          },
+          0xfda4af
+        );
+        this.applyAreaHit(px, py, radius, dmg, 0xf43f5e, { burn: true, slowMs: 2000 });
+        break;
+      }
+      case 'triple_frozen_forest': {
+        // Árvores de gelo brotam e estilhaçam em cadeia (Água+Terra+Vento)
+        const trees = isFinal ? 5 : 3;
+        for (let i = 0; i < trees; i++) {
+          const ang = (Math.PI * 2 * i) / trees;
+          const fx = tx + Math.cos(ang) * 95;
+          const fy = ty + Math.sin(ang) * 95;
+          spawnArtVfx(this, 'art_vfx_earth_spikes', 'art_vfx_earth_spikes_play', fx, fy, {
+            scale: 1.7,
+            depth: 14,
+            tint: 0x7dd3fc,
+          });
+          this.spawnFusionBlast(fx, fy, 110, 0x7dd3fc, 0xe0f2fe);
+          this.applyAreaHit(fx, fy, 110, dmg, 0x7dd3fc, { stunMs: 950, slowMs: 2400 });
+        }
+        break;
+      }
+      case 'triple_storm_swamp': {
+        // Pântano eletrificado que prende e paralisa (Água+Terra+Raio)
+        const radius = isFinal ? 255 : 195 + lvl * 8;
+        spawnArtVfx(this, 'art_vfx_water_wave', 'art_vfx_water_wave_play', tx, ty, {
+          scale: 2.3,
+          depth: 13,
+          tint: 0x34d399,
+        });
+        this.addGroundZone(
+          {
+            x: tx,
+            y: ty,
+            radius,
+            damage: Math.round(dmg * 0.45),
+            color: 0x10b981,
+            slowMs: 2200,
+            stunMs: 650,
+            expiresAtMs: this.elapsedMs + 3400,
+          },
+          0x6ee7b7
+        );
+        this.applyAreaHit(tx, ty, radius, dmg, 0x34d399, { stunMs: 900, slowMs: 2400 });
+        break;
+      }
+      case 'triple_iron_tempest': {
+        // Fragmentos metálicos magnetizados orbitam e disparam (Terra+Vento+Raio)
+        const shards = isFinal ? 12 : 8;
+        for (let i = 0; i < shards; i++) {
+          const ang = (Math.PI * 2 * i) / shards;
+          this.fireFusionProjectile(
+            'plasma_bolt',
+            'proj_plasma',
+            ang,
+            560,
+            Math.round(dmg * 0.85),
+            6,
+            1300
+          );
+        }
+        spawnArtVfx(this, 'art_vfx_slash', 'art_vfx_slash_play', px, py, {
+          scale: 2.2,
+          depth: 14,
+          tint: 0xcbd5e1,
+        });
+        this.spawnFusionBlast(px, py, 160, 0xcbd5e1, 0xffffff);
+        break;
+      }
     }
   }
 
@@ -2382,6 +3048,7 @@ export class GameScene extends Phaser.Scene {
     ) as ProjectileEntity;
     if (fbKey === 'art_vfx_fireball') {
       proj.setRotation(angle);
+      proj.setCircle(12, 28, 8);
       playAnimSafe(proj, 'art_vfx_fireball_play');
     }
     proj.setDepth(12);
@@ -2415,7 +3082,10 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         wwKey
       ) as ProjectileEntity;
-      if (wwKey === 'art_vfx_water_wave') playAnimSafe(proj, 'art_vfx_water_wave_play');
+      if (wwKey === 'art_vfx_water_wave') {
+        proj.setCircle(14, 26, 6);
+        playAnimSafe(proj, 'art_vfx_water_wave_play');
+      }
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.setScale(1 + (lvl - 1) * 0.06);
@@ -2503,7 +3173,10 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         wbKey
       ) as ProjectileEntity;
-      if (wbKey === 'art_vfx_wind') playAnimSafe(proj, 'art_vfx_wind_play');
+      if (wbKey === 'art_vfx_wind') {
+        proj.setCircle(12, 28, 8);
+        playAnimSafe(proj, 'art_vfx_wind_play');
+      }
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.kind = 'wind_blade';
@@ -2691,6 +3364,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     enemy.hp -= finalAmount;
+    if (enemy.paleMoonUntilMs && this.elapsedMs < enemy.paleMoonUntilMs) {
+      enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + amount;
+    }
     if (grantUltimateCharge && !this.isFiringUltimate) {
       addUltimateChargeFromDamage(this.stats, finalAmount);
     }
@@ -2850,6 +3526,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.stats.rank !== prevRank) {
       const rankInfo = RANK_BY_ID[this.stats.rank];
+      if (this.stats.rank === 'anbu') this.pendingGuaranteedAnbu = true;
       this.showBanner(`PATENTE PROMOVIDA: ${rankInfo.label.toUpperCase()}!`, rankInfo.color);
     }
 
@@ -2960,7 +3637,17 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.pendingLevelUps -= 1;
-    const options = rollUpgradeOptions(this.skills, this.stats, 3, this.rng);
+    const guaranteeAnbu = this.pendingGuaranteedAnbu;
+    const guaranteeDual = this.pendingGuaranteedDual;
+    const guaranteeTriple = this.pendingGuaranteedTriple;
+    this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedDual = false;
+    this.pendingGuaranteedTriple = false;
+    const options = rollUpgradeOptions(this.skills, this.stats, 3, this.rng, {
+      guaranteeAnbuTier: guaranteeAnbu,
+      guaranteeDualFusion: guaranteeDual,
+      guaranteeTripleFusion: guaranteeTriple,
+    });
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
       this.openNextProgressionModal();
@@ -3037,29 +3724,39 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    const baseY = 92;
-    const lineGap = 28;
-    this.activeBanners.forEach((b, idx) => {
-      b.setY(baseY + idx * lineGap);
-    });
+    const skillsBottom = this.skillsHudText
+      ? Math.ceil(this.skillsHudText.getBounds().bottom)
+      : 76;
+    const eventBottom =
+      this.activeEvent && this.eventHudText && this.eventHudText.visible
+        ? Math.ceil(this.eventHudText.getBounds().bottom)
+        : 0;
+    const baseY = Math.max(92, skillsBottom + 12, eventBottom + 10);
 
-    const startY = baseY + this.activeBanners.length * lineGap;
+    let stackY = baseY;
+    for (const b of this.activeBanners) {
+      b.setY(stackY);
+      stackY += Math.ceil(b.height) + 6;
+    }
+
+    const startY = stackY;
     const banner = this.add
       .text(this.scale.width / 2, startY, text, {
-        fontSize: '18px',
+        fontSize: this.scale.width < 460 ? '13px' : '18px',
         fontStyle: 'bold',
         color,
         stroke: '#000000',
         strokeThickness: 4,
+        align: 'center',
+        wordWrap: { width: Math.max(200, this.scale.width - 28), useAdvancedWrap: true },
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(150);
     this.activeBanners.push(banner);
 
     this.tweens.add({
       targets: banner,
-      y: startY - 14,
       alpha: 0,
       delay: 1400,
       duration: 500,
@@ -3118,6 +3815,17 @@ export class GameScene extends Phaser.Scene {
         activeLines.push(this.skills[fid] >= 10 ? `${shortName} MAX` : `${shortName} Nv.${this.skills[fid]}`);
       }
     }
+    for (const aid of ANBU_SKILL_IDS) {
+      if (this.skills[aid] > 0) {
+        activeLines.push(`${SKILL_BY_ID[aid].name} Nv.${this.skills[aid]}`);
+      }
+    }
+    for (const tid of TRIPLE_FUSION_SKILL_IDS) {
+      if (this.skills[tid] > 0) {
+        const shortName = SKILL_BY_ID[tid].name.replace('Fusão Tripla: ', '');
+        activeLines.push(this.skills[tid] >= 10 ? `★${shortName} MAX` : `★${shortName} Nv.${this.skills[tid]}`);
+      }
+    }
     this.skillsHudText.setText(activeLines.join('  •  '));
 
     if (this.activeEvent) {
@@ -3126,7 +3834,9 @@ export class GameScene extends Phaser.Scene {
         this.activeEvent.target > 1
           ? ` (${this.activeEvent.progress}/${this.activeEvent.target})`
           : '';
+      const skillsBottom = Math.ceil(this.skillsHudText.getBounds().bottom);
       this.eventHudText
+        .setPosition(w / 2, w < 520 ? Math.max(76, skillsBottom + 6) : 52)
         .setColor(this.activeEvent.accentHex)
         .setText(`EVENTO: ${this.activeEvent.title}${prog}  •  ${remSec}s`)
         .setVisible(true);
@@ -3238,8 +3948,10 @@ export class GameScene extends Phaser.Scene {
         : 'MVP v0.1 — Progresso salvo localmente no navegador';
     const recordText = this.add
       .text(w / 2, h / 2 + 128, recordStr, {
-        fontSize: '13px',
+        fontSize: w < 420 ? '11px' : '13px',
         color: '#fbbf24',
+        align: 'center',
+        wordWrap: { width: Math.max(220, w - 28), useAdvancedWrap: true },
       })
       .setOrigin(0.5);
 
@@ -3583,12 +4295,16 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
 
+    const wrapW = Math.max(220, w - 28);
+    const narrowOver = w < 420;
     const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x090d14, 0.85);
     const heading = this.add
       .text(w / 2, h / 2 - 110, 'DERROTADO EM COMBATE', {
-        fontSize: Math.min(34, Math.max(22, w * 0.05)) + 'px',
+        fontSize: Math.min(34, Math.max(20, w * 0.05)) + 'px',
         fontStyle: 'bold',
         color: '#ef4444',
+        align: 'center',
+        wordWrap: { width: wrapW, useAdvancedWrap: true },
       })
       .setOrigin(0.5);
 
@@ -3596,11 +4312,13 @@ export class GameScene extends Phaser.Scene {
       .text(
         w / 2,
         h / 2 - 42,
-        `Tempo: ${formatTime(this.elapsedMs / 1000)}   •   Kills: ${this.stats.kills}   •   Nível: ${this.stats.level}`,
+        `Tempo: ${formatTime(this.elapsedMs / 1000)}  •  Kills: ${this.stats.kills}  •  Nível: ${this.stats.level}`,
         {
-          fontSize: '17px',
+          fontSize: narrowOver ? '13px' : '17px',
           fontStyle: 'bold',
           color: '#f8fafc',
+          align: 'center',
+          wordWrap: { width: wrapW, useAdvancedWrap: true },
         }
       )
       .setOrigin(0.5);
@@ -3608,11 +4326,13 @@ export class GameScene extends Phaser.Scene {
     const bestSummary = this.add
       .text(
         w / 2,
-        h / 2 - 6,
+        h / 2 - 2,
         `Recorde pessoal: ${formatTime(this.saveData.bestTimeSec)}  •  ${this.saveData.bestKills} kills  •  Nível ${this.saveData.bestLevel}`,
         {
-          fontSize: '14px',
+          fontSize: narrowOver ? '12px' : '14px',
           color: '#fbbf24',
+          align: 'center',
+          wordWrap: { width: wrapW, useAdvancedWrap: true },
         }
       )
       .setOrigin(0.5);
