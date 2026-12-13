@@ -129,4 +129,32 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
     expect(ult.hex).toBe('#facc15');
     expect(getTripleFusionSynergyMultiplier('triple_dust', skills, stats)).toBeGreaterThanOrEqual(1.25);
   });
+
+  it('reserva o 7º slot do Kage exclusivamente para Fusão Tripla', () => {
+    const stats = createInitialPlayerStats();
+    const skills = createInitialSkillLevels();
+    stats.level = 60;
+    stats.rank = 'kage';
+    chooseElement(skills, stats, 'fogo');
+    chooseElement(skills, stats, 'terra');
+    chooseElement(skills, stats, 'vento');
+
+    // Equipa 6 jutsus não-triplos
+    skills.taijutsu_kick = 5;
+    skills.genjutsu_aura = 5;
+    skills.ninjutsu_fireball = 5;
+    skills.ninjutsu_earth_spikes = 5;
+    skills.ninjutsu_wind_blade = 5;
+    skills.fusion_lava = 5;
+
+    // 7º jutsu comum NÃO pode entrar no slot reservado
+    applyUpgrade(skills, stats, 'ninjutsu_clone');
+    expect(skills.ninjutsu_clone).toBe(0);
+
+    // Mas a Fusão Tripla PODE entrar no 7º slot reservado e é garantida quando solicitado
+    const rolled = rollUpgradeOptions(skills, stats, 3, () => 0, { guaranteeTripleFusion: true });
+    expect(rolled[0].id).toBe('triple_dust');
+    applyUpgrade(skills, stats, 'triple_dust');
+    expect(skills.triple_dust).toBe(1);
+  });
 });

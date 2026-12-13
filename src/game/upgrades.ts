@@ -130,8 +130,33 @@ export function countActiveJutsus(skills: SkillLevels): number {
   return count;
 }
 
+export function countNonTripleJutsus(skills: SkillLevels): number {
+  let count = 0;
+  for (const def of SKILL_DEFINITIONS) {
+    if (def.consumesJutsuSlot && !def.requiredTripleElements && skills[def.id] > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export function getMaxJutsuSlots(rank: ShinobiRankId): number {
   return RANK_BY_ID[rank].maxJutsuSlots;
+}
+
+export function canEquipNewJutsu(
+  def: (typeof SKILL_DEFINITIONS)[number],
+  skills: SkillLevels,
+  stats: PlayerStats
+): boolean {
+  if (!def.consumesJutsuSlot || skills[def.id] > 0) return true;
+  const maxSlots = getMaxJutsuSlots(stats.rank);
+  if (def.requiredTripleElements) {
+    return !hasAnyTripleFusion(skills) && countActiveJutsus(skills) < maxSlots;
+  }
+  // At Kage (7 slots), the 7th slot is reserved exclusively for a Triple Fusion.
+  const regularSlotCap = Math.min(6, maxSlots);
+  return countNonTripleJutsus(skills) < regularSlotCap;
 }
 
 export function xpForLevel(level: number): number {
@@ -214,12 +239,8 @@ export function rollUpgradeOptions(
   stats: PlayerStats,
   count = 3,
   rng: () => number = Math.random,
-  opts: { guaranteeAnbuTier?: boolean } = {}
+  opts: { guaranteeAnbuTier?: boolean; guaranteeTripleFusion?: boolean } = {}
 ): UpgradeOption[] {
-  const usedSlots = countActiveJutsus(skills);
-  const maxSlots = getMaxJutsuSlots(stats.rank);
-  const slotsFull = usedSlots >= maxSlots;
-
   const available = SKILL_DEFINITIONS.filter((def) => {
     const current = skills[def.id];
     if (current >= def.maxLevel) return false;
@@ -241,7 +262,7 @@ export function rollUpgradeOptions(
     ) {
       return false;
     }
-    if (def.consumesJutsuSlot && current === 0 && slotsFull) return false;
+    if (!canEquipNewJutsu(def, skills, stats)) return false;
     return true;
   });
 
@@ -270,6 +291,18 @@ export function rollUpgradeOptions(
       specialCategory: def.specialCategory,
     };
   };
+
+  if (opts.guaranteeTripleFusion && chosen.length < count) {
+    const tripleCandidates = pool.filter(
+      (def) => !!def.requiredTripleElements && skills[def.id] === 0
+    );
+    if (tripleCandidates.length > 0) {
+      const picked = tripleCandidates[Math.floor(rng() * tripleCandidates.length)];
+      const idx = pool.indexOf(picked);
+      if (idx >= 0) pool.splice(idx, 1);
+      chosen.push(toOption(picked));
+    }
+  }
 
   if (opts.guaranteeAnbuTier && chosen.length < count) {
     const anbuCandidates = pool.filter(
@@ -304,9 +337,7 @@ export function applyUpgrade(
     return;
   }
 
-  if (def.consumesJutsuSlot && skills[id] === 0) {
-    if (countActiveJutsus(skills) >= getMaxJutsuSlots(stats.rank)) return;
-  }
+  if (!canEquipNewJutsu(def, skills, stats)) return;
 
   skills[id] += 1;
 
