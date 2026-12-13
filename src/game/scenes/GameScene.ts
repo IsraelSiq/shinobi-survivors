@@ -1289,8 +1289,8 @@ export class GameScene extends Phaser.Scene {
       ease: 'Quad.easeOut',
       onComplete: () => {
         if (this.phase !== 'playing') return;
-        const radius = (isSage ? 135 : 74 + (lvl - 1) * 7);
-        const dmg = Math.round((isSage ? 58 : 26 + (lvl - 1) * 9));
+        const radius = isSage ? 135 : 74 + (lvl - 1) * 7;
+        const dmg = Math.round((26 + (lvl - 1) * 9) * (isSage ? 1.25 : 1));
         const slam = this.add
           .circle(tx, ty, 16, isSage ? 0xfacc15 : 0x10b981, 0.35)
           .setStrokeStyle(3, isSage ? 0xfef08a : 0x6ee7b7, 0.95)
