@@ -1183,7 +1183,10 @@ export class GameScene extends Phaser.Scene {
 
   private tryDodge(): void {
     if (this.elapsedMs < this.dodgeReadyAtMs) return;
-    this.castController.interrupt('dodge', this.elapsedMs);
+    const dodgeInterrupt = this.castController.interrupt('dodge', this.elapsedMs);
+    if (dodgeInterrupt.interrupted) {
+      this.showCastInterruptedNotice();
+    }
     this.dodgeReadyAtMs = this.elapsedMs + this.stats.dodgeCooldownMs;
     this.dodgeEndAtMs = this.elapsedMs + PLAYER_BASE.dodgeDurationMs;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.dodgeEndAtMs + 140);
@@ -2192,6 +2195,27 @@ export class GameScene extends Phaser.Scene {
     this.castGraphics.beginPath();
     this.castGraphics.arc(cx, cy, radius, startAngle, endAngle, false);
     this.castGraphics.strokePath();
+  }
+
+  private showCastInterruptedNotice(): void {
+    const txt = this.add
+      .text(this.player.x, this.player.y - 38, 'CONJURAÇÃO INTERROMPIDA', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fbbf24',
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(26);
+    this.tweens.add({
+      targets: txt,
+      y: txt.y - 24,
+      alpha: 0,
+      duration: 650,
+      ease: 'Cubic.easeOut',
+      onComplete: () => txt.destroy(),
+    });
   }
 
   private hitEnemiesInRadius(
@@ -4206,23 +4230,7 @@ export class GameScene extends Phaser.Scene {
         this.elapsedMs
       );
       if (interruptRes.interrupted) {
-        const txt = this.add
-          .text(this.player.x, this.player.y - 36, 'CONJURAÇÃO INTERROMPIDA', {
-            fontSize: '10px',
-            fontStyle: 'bold',
-            color: '#fbbf24',
-            stroke: '#000000',
-            strokeThickness: 3,
-          })
-          .setOrigin(0.5)
-          .setDepth(24);
-        this.tweens.add({
-          targets: txt,
-          y: txt.y - 18,
-          alpha: 0,
-          duration: 480,
-          onComplete: () => txt.destroy(),
-        });
+        this.showCastInterruptedNotice();
       }
     }
 
@@ -4905,17 +4913,18 @@ export class GameScene extends Phaser.Scene {
     const top = headerY + 26;
     const bottom = h - 16;
     const availH = Math.max(120, bottom - top);
+    const narrow = w < 360;
     const vertical = w < 540 && availH >= 248;
-    const gap = vertical ? 10 : 14;
+    const gap = vertical ? (narrow ? 8 : 10) : 14;
 
     const cardW = vertical
-      ? Math.min(340, w - 32)
+      ? Math.min(340, w - (narrow ? 20 : 32))
       : Math.min(220, Math.floor((w - 32 - gap * (options.length - 1)) / options.length));
     const cardH = vertical
-      ? Math.max(76, Math.min(116, Math.floor((availH - gap * (options.length - 1)) / options.length)))
+      ? Math.max(84, Math.min(136, Math.floor((availH - gap * (options.length - 1)) / options.length)))
       : Math.min(210, availH);
 
-    const compact = cardH < 100 || cardW < 185;
+    const compact = narrow || cardH < 108 || cardW < 185;
     const totalStackH = options.length * cardH + (options.length - 1) * gap;
     const stackStartY = top + Math.max(0, (availH - totalStackH) / 2) + cardH / 2;
 
@@ -4928,8 +4937,8 @@ export class GameScene extends Phaser.Scene {
         .setStrokeStyle(2.5, opt.accentColor, 0.95)
         .setInteractive({ useHandCursor: true });
 
-      const pad = compact ? 10 : 14;
-      const iconSize = compact ? 24 : 34;
+      const pad = narrow ? 8 : compact ? 10 : 14;
+      const iconSize = narrow ? 22 : compact ? 24 : 34;
       const hasIcons = this.textures.exists('art_jutsu_icons');
       const contentW = Math.max(80, cardW - pad * 2);
       const headerW = hasIcons ? Math.max(60, contentW - iconSize - 6) : contentW;
@@ -4950,8 +4959,8 @@ export class GameScene extends Phaser.Scene {
         cardObjs.push(icon);
       }
       const badge = this.add
-        .text(cx - cardW / 2 + pad, cy - cardH / 2 + (compact ? 8 : 12), `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
-          fontSize: compact ? '10px' : '11px',
+        .text(cx - cardW / 2 + pad, cy - cardH / 2 + (narrow ? 6 : compact ? 8 : 12), `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
+          fontSize: narrow ? '9px' : compact ? '10px' : '11px',
           fontStyle: 'bold',
           color: '#' + opt.accentColor.toString(16).padStart(6, '0'),
           wordWrap: { width: headerW, useAdvancedWrap: true },
@@ -4959,27 +4968,35 @@ export class GameScene extends Phaser.Scene {
 
       const name = this.add.text(
         cx - cardW / 2 + pad,
-        badge.y + badge.height + (compact ? 3 : 6),
+        badge.y + badge.height + (narrow ? 2 : compact ? 3 : 6),
         `${opt.name}  Nv.${opt.nextLevel}`,
         {
-          fontSize: compact ? '13px' : '15px',
+          fontSize: narrow ? '11.5px' : compact ? '13px' : '15px',
           fontStyle: 'bold',
           color: '#f8fafc',
           wordWrap: { width: headerW, useAdvancedWrap: true },
         }
       );
 
+      const descY = Math.max(name.y + name.height, hasIcons ? cy - cardH / 2 + pad + iconSize : 0) + (narrow ? 3 : compact ? 4 : 8);
       const desc = this.add.text(
         cx - cardW / 2 + pad,
-        Math.max(name.y + name.height, hasIcons ? cy - cardH / 2 + pad + iconSize : 0) + (compact ? 4 : 8),
+        descY,
         opt.description,
         {
-          fontSize: compact ? '11px' : '13px',
+          fontSize: narrow ? '10px' : compact ? '11px' : '13px',
           color: '#cbd5e1',
           wordWrap: { width: contentW, useAdvancedWrap: true },
-          lineSpacing: compact ? 1 : 3,
+          lineSpacing: narrow ? 0 : compact ? 1 : 3,
         }
       );
+
+      // Guarantee description never overflows past the bottom of the card into the next card
+      const maxDescH = Math.max(14, cy + cardH / 2 - pad - descY);
+      if (desc.height > maxDescH) {
+        const fitScale = Math.max(0.7, maxDescH / desc.height);
+        desc.setScale(fitScale);
+      }
 
       card.on('pointerover', () => card.setFillStyle(0x1e293b, 1));
       card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.96));
