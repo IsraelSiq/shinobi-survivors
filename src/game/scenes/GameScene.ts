@@ -3184,7 +3184,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   private tryUltimate(): void {
-    if (this.phase !== 'playing' || this.isFiringUltimate) return;
+    if (
+      this.phase !== 'playing' ||
+      this.isFiringUltimate ||
+      this.castController.getActiveCast()?.abilityId === 'ultimate'
+    ) {
+      return;
+    }
     if (this.stats.ultimateCharge < ULTIMATE_MAX_CHARGE) return;
 
     const ult = getUltimateDefinition(this.skills, this.stats);
@@ -3198,12 +3204,12 @@ export class GameScene extends Phaser.Scene {
 
     this.stats.ultimateCharge = 0;
     this.stats.ultimateDamageBuffer = 0;
-    this.isFiringUltimate = true;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.elapsedMs + 1400);
     this.showBanner(`CONJURANDO ULTIMATE: ${ult.name.toUpperCase()}...`, ult.hex);
   }
 
   private executeUltimate(ult: ReturnType<typeof getUltimateDefinition>): void {
+    this.isFiringUltimate = true;
     this.showBanner(`ULTIMATE: ${ult.name.toUpperCase()}!`, ult.hex);
     this.cameras.main.flash(260, (ult.color >> 16) & 0xff, (ult.color >> 8) & 0xff, ult.color & 0xff);
     this.cameras.main.shake(320, 0.012);
