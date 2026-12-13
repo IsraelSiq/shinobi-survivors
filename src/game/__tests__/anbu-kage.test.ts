@@ -157,4 +157,18 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
     applyUpgrade(skills, stats, 'triple_dust');
     expect(skills.triple_dust).toBe(1);
   });
+
+  it('garante card de Fusão Dupla no sorteio quando guaranteeDualFusion=true', () => {
+    const stats = createInitialPlayerStats();
+    const skills = createInitialSkillLevels();
+    stats.level = 25;
+    stats.rank = 'jounin';
+    chooseElement(skills, stats, 'fogo');
+    chooseElement(skills, stats, 'terra');
+    skills.ninjutsu_fireball = 5;
+    skills.ninjutsu_earth_spikes = 5;
+
+    const rolled = rollUpgradeOptions(skills, stats, 3, () => 0, { guaranteeDualFusion: true });
+    expect(rolled.some((opt) => opt.id === 'fusion_lava')).toBe(true);
+  });
 });

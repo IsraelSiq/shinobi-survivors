@@ -239,7 +239,11 @@ export function rollUpgradeOptions(
   stats: PlayerStats,
   count = 3,
   rng: () => number = Math.random,
-  opts: { guaranteeAnbuTier?: boolean; guaranteeTripleFusion?: boolean } = {}
+  opts: {
+    guaranteeAnbuTier?: boolean;
+    guaranteeDualFusion?: boolean;
+    guaranteeTripleFusion?: boolean;
+  } = {}
 ): UpgradeOption[] {
   const available = SKILL_DEFINITIONS.filter((def) => {
     const current = skills[def.id];
@@ -298,6 +302,18 @@ export function rollUpgradeOptions(
     );
     if (tripleCandidates.length > 0) {
       const picked = tripleCandidates[Math.floor(rng() * tripleCandidates.length)];
+      const idx = pool.indexOf(picked);
+      if (idx >= 0) pool.splice(idx, 1);
+      chosen.push(toOption(picked));
+    }
+  }
+
+  if (opts.guaranteeDualFusion && chosen.length < count) {
+    const dualCandidates = pool.filter(
+      (def) => !!def.requiredElements && skills[def.id] === 0
+    );
+    if (dualCandidates.length > 0) {
+      const picked = dualCandidates[Math.floor(rng() * dualCandidates.length)];
       const idx = pool.indexOf(picked);
       if (idx >= 0) pool.splice(idx, 1);
       chosen.push(toOption(picked));

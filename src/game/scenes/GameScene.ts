@@ -207,6 +207,7 @@ export class GameScene extends Phaser.Scene {
     TRIPLE_FUSION_SKILL_IDS.map((id) => [id, 1500])
   ) as Record<TripleFusionSkillId, number>;
   private pendingGuaranteedAnbu = false;
+  private pendingGuaranteedDual = false;
   private pendingGuaranteedTriple = false;
   private groundZones: GroundZone[] = [];
   private pendingMagnetBlasts: { x: number; y: number; radius: number; damage: number; detonateAtMs: number }[] = [];
@@ -688,8 +689,22 @@ export class GameScene extends Phaser.Scene {
     this.dodgeBtnLabel.setPosition(w - 58, h - 62);
     this.ultimateBtnBg.setPosition(w - 142, h - 62);
     this.ultimateBtnLabel.setPosition(w - 142, h - 62);
-    this.eventHudText.setPosition(w / 2, narrow ? 48 : 52);
-    this.debugHudText.setPosition(16, h - 12);
+    this.eventHudText.setFontSize(narrow ? '11px' : '12px');
+    this.eventHudText.setWordWrapWidth(Math.max(200, w - 24), true);
+    this.eventHudText.setPosition(w / 2, narrow ? 92 : 52);
+    if (w < 420) {
+      this.debugHudText
+        .setFontSize('9px')
+        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage')
+        .setWordWrapWidth(Math.max(130, w - 185), true)
+        .setPosition(8, h - 8);
+    } else {
+      this.debugHudText
+        .setFontSize('11px')
+        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage')
+        .setWordWrapWidth(Math.max(220, w - 200), true)
+        .setPosition(16, h - 12);
+    }
 
     this.refreshHud();
     if (this.phase === 'title') this.showTitleOverlay();
@@ -734,6 +749,7 @@ export class GameScene extends Phaser.Scene {
       this.nextTripleFusionMs[id] = 1500;
     }
     this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedDual = false;
     this.pendingGuaranteedTriple = false;
     this.isFiringUltimate = false;
     this.invulnUntilMs = 0;
@@ -910,6 +926,7 @@ export class GameScene extends Phaser.Scene {
         const sig = ELEMENT_BY_ID[el].signatureSkill;
         if (this.skills[sig] < 5) this.skills[sig] = 5;
       }
+      this.pendingGuaranteedDual = true;
       this.pendingLevelUps = Math.max(this.pendingLevelUps, 1);
       this.showBanner('DEBUG: JOUNIN + ELEMENTAIS NV.5 PRONTOS!', '#e879f9');
       this.openNextProgressionModal();
@@ -3620,11 +3637,14 @@ export class GameScene extends Phaser.Scene {
 
     this.pendingLevelUps -= 1;
     const guaranteeAnbu = this.pendingGuaranteedAnbu;
+    const guaranteeDual = this.pendingGuaranteedDual;
     const guaranteeTriple = this.pendingGuaranteedTriple;
     this.pendingGuaranteedAnbu = false;
+    this.pendingGuaranteedDual = false;
     this.pendingGuaranteedTriple = false;
     const options = rollUpgradeOptions(this.skills, this.stats, 3, this.rng, {
       guaranteeAnbuTier: guaranteeAnbu,
+      guaranteeDualFusion: guaranteeDual,
       guaranteeTripleFusion: guaranteeTriple,
     });
     if (options.length === 0) {
@@ -3703,19 +3723,25 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    const hudBottom = this.skillsHudText
-      ? Math.ceil(this.skillsHudText.y + this.skillsHudText.height)
+    const skillsBottom = this.skillsHudText
+      ? Math.ceil(this.skillsHudText.getBounds().bottom)
       : 76;
-    const baseY = Math.max(this.activeEvent ? 102 : 92, hudBottom + 20);
-    const lineGap = this.scale.width < 460 ? 34 : 28;
-    this.activeBanners.forEach((b, idx) => {
-      b.setY(baseY + idx * lineGap);
-    });
+    const eventBottom =
+      this.activeEvent && this.eventHudText && this.eventHudText.visible
+        ? Math.ceil(this.eventHudText.getBounds().bottom)
+        : 0;
+    const baseY = Math.max(92, skillsBottom + 12, eventBottom + 10);
 
-    const startY = baseY + this.activeBanners.length * lineGap;
+    let stackY = baseY;
+    for (const b of this.activeBanners) {
+      b.setY(stackY);
+      stackY += Math.ceil(b.height) + 6;
+    }
+
+    const startY = stackY;
     const banner = this.add
       .text(this.scale.width / 2, startY, text, {
-        fontSize: this.scale.width < 460 ? '14px' : '18px',
+        fontSize: this.scale.width < 460 ? '13px' : '18px',
         fontStyle: 'bold',
         color,
         stroke: '#000000',
@@ -3723,14 +3749,13 @@ export class GameScene extends Phaser.Scene {
         align: 'center',
         wordWrap: { width: Math.max(200, this.scale.width - 28), useAdvancedWrap: true },
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(150);
     this.activeBanners.push(banner);
 
     this.tweens.add({
       targets: banner,
-      y: startY - 14,
       alpha: 0,
       delay: 1400,
       duration: 500,
@@ -3808,7 +3833,9 @@ export class GameScene extends Phaser.Scene {
         this.activeEvent.target > 1
           ? ` (${this.activeEvent.progress}/${this.activeEvent.target})`
           : '';
+      const skillsBottom = Math.ceil(this.skillsHudText.getBounds().bottom);
       this.eventHudText
+        .setPosition(w / 2, w < 520 ? Math.max(76, skillsBottom + 6) : 52)
         .setColor(this.activeEvent.accentHex)
         .setText(`EVENTO: ${this.activeEvent.title}${prog}  •  ${remSec}s`)
         .setVisible(true);
