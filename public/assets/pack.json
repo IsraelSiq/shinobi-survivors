@@ -111,6 +111,33 @@
         }
       },
       {
+        "type": "spritesheet",
+        "key": "art_shinobi_combat",
+        "url": "assets/sprites/shinobi_combat.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_bosses",
+        "url": "assets/sprites/bosses.png",
+        "frameConfig": {
+          "frameWidth": 96,
+          "frameHeight": 96
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_enemies_extra",
+        "url": "assets/sprites/enemies_extra.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
         "type": "json",
         "key": "art_anims",
         "url": "assets/anims.json"

@@ -791,6 +791,394 @@
           "frame": 23
         }
       ]
+    },
+    {
+      "key": "art_shinobi_attack_down",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 0
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 1
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 2
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_dash_down",
+      "type": "frame",
+      "frameRate": 15,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 4
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 5
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 6
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_attack_side",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 7
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 8
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 9
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 10
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_dash_side",
+      "type": "frame",
+      "frameRate": 15,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 11
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 12
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 13
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_attack_up",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 14
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 15
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 16
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 17
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_dash_up",
+      "type": "frame",
+      "frameRate": 15,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 18
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 19
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 20
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_hurt",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 21
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 22
+        }
+      ]
+    },
+    {
+      "key": "art_shinobi_defeat",
+      "type": "frame",
+      "frameRate": 7,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_shinobi_combat",
+          "frame": 23
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 24
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 25
+        },
+        {
+          "key": "art_shinobi_combat",
+          "frame": 26
+        }
+      ]
+    },
+    {
+      "key": "art_boss_ash_shogun_walk",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 0
+        },
+        {
+          "key": "art_bosses",
+          "frame": 1
+        },
+        {
+          "key": "art_bosses",
+          "frame": 2
+        },
+        {
+          "key": "art_bosses",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_boss_ash_shogun_idle",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 0
+        },
+        {
+          "key": "art_bosses",
+          "frame": 1
+        },
+        {
+          "key": "art_bosses",
+          "frame": 2
+        },
+        {
+          "key": "art_bosses",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_boss_ash_shogun_attack",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 4
+        },
+        {
+          "key": "art_bosses",
+          "frame": 5
+        },
+        {
+          "key": "art_bosses",
+          "frame": 6
+        },
+        {
+          "key": "art_bosses",
+          "frame": 7
+        }
+      ]
+    },
+    {
+      "key": "art_boss_shadow_master_walk",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 8
+        },
+        {
+          "key": "art_bosses",
+          "frame": 9
+        },
+        {
+          "key": "art_bosses",
+          "frame": 10
+        },
+        {
+          "key": "art_bosses",
+          "frame": 11
+        }
+      ]
+    },
+    {
+      "key": "art_boss_shadow_master_idle",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 8
+        },
+        {
+          "key": "art_bosses",
+          "frame": 9
+        },
+        {
+          "key": "art_bosses",
+          "frame": 10
+        },
+        {
+          "key": "art_bosses",
+          "frame": 11
+        }
+      ]
+    },
+    {
+      "key": "art_boss_shadow_master_attack",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_bosses",
+          "frame": 12
+        },
+        {
+          "key": "art_bosses",
+          "frame": 13
+        },
+        {
+          "key": "art_bosses",
+          "frame": 14
+        },
+        {
+          "key": "art_bosses",
+          "frame": 15
+        }
+      ]
+    },
+    {
+      "key": "art_enemy_mist_archer_walk",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemies_extra",
+          "frame": 0
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 1
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 2
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_enemy_stone_monk_walk",
+      "type": "frame",
+      "frameRate": 6,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemies_extra",
+          "frame": 4
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 5
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 6
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 7
+        }
+      ]
+    },
+    {
+      "key": "art_enemy_seal_wraith_walk",
+      "type": "frame",
+      "frameRate": 7,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_enemies_extra",
+          "frame": 8
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 9
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 10
+        },
+        {
+          "key": "art_enemies_extra",
+          "frame": 11
+        }
+      ]
     }
   ]
 }

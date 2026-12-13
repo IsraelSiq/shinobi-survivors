@@ -1,4 +1,4 @@
-# Direção de Arte 2D — Shinobi Survivors
+# Direção de Arte 2D — Shinobi Survivors (v0.4)
 
 Guia curto para manter todo asset 2D consistente em **escala, paleta, estilo e formato Phaser 3**. Vale para sprites, inimigos, projéteis, ícones, VFX, tilesets e HUD.
 
@@ -205,3 +205,49 @@ Os medalhões de técnicas e invocações têm aro dourado. Os cinco medalhões 
 | Lobo de Ferro | 16–19 — `art_summon_iron_wolf_idle` | 20–23 — `art_summon_iron_wolf_action` (bote) |
 
 Espera e ação são loops de quatro frames (`repeat: -1`). Use `setOrigin(0.5, 0.9)` para alinhar com o chão; as sombras ficam fixas sob os saltos. Corvo e lobo foram desenhados em 3/4 voltados para a direita; use `setFlipX(true)` para a esquerda.
+
+## 9. Combate shinobi, chefes e inimigos intermediários (v0.4)
+
+| Chave | Caminho em `public/assets/` | PNG | Frame (arte → jogo) | Grade |
+| :--- | :--- | :---: | :---: | :---: |
+| `art_shinobi_combat` | `sprites/shinobi_combat.png` | 336×192 | 24×24 → 48×48 | 7 × 4 |
+| `art_bosses` | `sprites/bosses.png` | 384×384 | 48×48 → 96×96 | 4 × 4 |
+| `art_enemies_extra` | `sprites/enemies_extra.png` | 192×144 | 24×24 → 48×48 | 4 × 3 |
+
+As folhas são transparentes e sem espaçamento. Os índices são globais em cada folha e começam em zero. Use `setOrigin(0.5, 0.9)`; a sombra dos chefes se alinha à base em y ≈ 42 no grid de arte. Os assets são independentes e não alteram a jogabilidade atual.
+
+### Combate do shinobi
+
+| Frames | Chave de animação | FPS |
+| :--- | :--- | :---: |
+| 0–3 | `art_shinobi_attack_down` | 12 |
+| 4–6 | `art_shinobi_dash_down` | 15 |
+| 7–10 | `art_shinobi_attack_side` | 12 |
+| 11–13 | `art_shinobi_dash_side` | 15 |
+| 14–17 | `art_shinobi_attack_up` | 12 |
+| 18–20 | `art_shinobi_dash_up` | 15 |
+| 21–22 | `art_shinobi_hurt` | 10 |
+| 23–26 | `art_shinobi_defeat` | 7 |
+
+Todas tocam uma vez (`repeat: 0`); o frame 27 fica vazio para fechar a grade. Ataque e esquiva seguem a orientação de `art_shinobi`: `side` aponta para a direita, espelhe para a esquerda. Dano e derrota usam a vista frontal (redefina `flipX` se o personagem estava espelhado). O cachecol carmim, a roupa índigo e a placa lisa de aço permanecem os mesmos.
+
+### Chefes
+
+| Chefe | Frames | Chave de animação | FPS | Repetição |
+| :--- | :--- | :--- | :---: | :--- |
+| Shogun da Cinza | 0–3 | `art_boss_ash_shogun_walk` / `art_boss_ash_shogun_idle` | 5 | Contínua |
+| Shogun da Cinza | 4–7 | `art_boss_ash_shogun_attack` | 8 | Uma vez |
+| Mestre das Sombras | 8–11 | `art_boss_shadow_master_walk` / `art_boss_shadow_master_idle` | 5 | Contínua |
+| Mestre das Sombras | 12–15 | `art_boss_shadow_master_attack` | 8 | Uma vez |
+
+Cada chefe compartilha um ciclo de quatro frames entre locomoção e espera. O **Shogun da Cinza** usa armadura lamelar de aço e carmim e um corte de brasa. O **Mestre das Sombras** tem manto violeta, chapéu anguloso e uma descarga ilusória.
+
+### Inimigos de meio de jogo
+
+| Inimigo | Frames | Chave de animação | FPS |
+| :--- | :--- | :--- | :---: |
+| Arqueiro da Névoa | 0–3 | `art_enemy_mist_archer_walk` | 8 |
+| Monge de Pedra | 4–7 | `art_enemy_stone_monk_walk` | 6 |
+| Espectro do Selo | 8–11 | `art_enemy_seal_wraith_walk` | 7 |
+
+Os ciclos são contínuos (`repeat: -1`) em vista frontal 3/4. O Arqueiro usa capuz aço-teal, arco e aljava; o Monge usa placas de pedra e contas douradas; o Espectro flutua sob um capuz violeta e carrega uma tira de pergaminho com uma marca simples, sem inscrição ou brasão.
