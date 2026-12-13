@@ -1886,11 +1886,11 @@ export class GameScene extends Phaser.Scene {
           if (d <= radius + enemy.archetype.radius) {
             if (!enemy.archetype.isBoss && !enemy.isEventPillar) {
               enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + freezeMs);
-            }
-            if (isMarco1) {
-              enemy.paleMoonUntilMs = this.elapsedMs + freezeMs;
-              enemy.paleMoonAccumDmg = 0;
-              frozenTargets.push(enemy);
+              if (isMarco1) {
+                enemy.paleMoonUntilMs = this.elapsedMs + freezeMs;
+                enemy.paleMoonAccumDmg = 0;
+                frozenTargets.push(enemy);
+              }
             }
             this.damageEnemy(enemy, Math.round(dmg * 0.7), 0xc084fc, true);
           }
