@@ -126,7 +126,9 @@ export function resolveTextureKey(scene: Phaser.Scene, artKey: string, fallbackK
 }
 
 export function playAnimSafe(sprite: Phaser.GameObjects.Sprite, animKey: string): void {
-  if (!sprite.scene.anims.exists(animKey)) return;
+  const anim = sprite.scene.anims.get(animKey);
+  if (!anim || anim.frames.length === 0) return;
+  if (sprite.texture.key !== anim.frames[0].textureKey) return;
   if (sprite.anims.currentAnim?.key === animKey && sprite.anims.isPlaying) return;
   sprite.play(animKey, true);
 }
@@ -139,7 +141,8 @@ export function spawnArtVfx(
   y: number,
   opts: { scale?: number; rotation?: number; depth?: number; alpha?: number; tint?: number } = {}
 ): Phaser.GameObjects.Sprite | null {
-  if (!scene.textures.exists(textureKey) || !scene.anims.exists(animKey)) {
+  const anim = scene.anims.get(animKey);
+  if (!scene.textures.exists(textureKey) || !anim || anim.frames.length === 0) {
     return null;
   }
   const fx = scene.add
