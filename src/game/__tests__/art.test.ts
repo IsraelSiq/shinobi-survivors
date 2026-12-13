@@ -54,6 +54,7 @@ describe('Gemini Art Pack Integration', () => {
     const requiredPackKeys = [
       'art_shinobi',
       'art_kunai',
+      'art_shuriken',
       'art_summon_toad',
       'art_village_tiles',
       'art_prop_torii',
@@ -79,6 +80,7 @@ describe('Gemini Art Pack Integration', () => {
       'art_shinobi_run_right',
       'art_shinobi_idle_up',
       'art_shinobi_run_up',
+      'art_shuriken_spin',
       'art_summon_toad_hop',
       'art_vfx_smoke_puff_play',
       'art_vfx_slash_play',

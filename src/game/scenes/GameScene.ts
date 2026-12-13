@@ -357,7 +357,7 @@ export class GameScene extends Phaser.Scene {
       .tileSprite(WORLD_SIZE / 2, WORLD_SIZE / 2, WORLD_SIZE, WORLD_SIZE, groundKey, groundKey === 'art_village_tiles' ? 0 : undefined)
       .setDepth(0);
     if (groundKey === 'art_village_tiles') {
-      ground.setTileScale(1.5, 1.5).setTint(0xc8d2c6);
+      ground.setTileScale(0.75, 0.75).setTint(0xc8d2c6);
       this.decorateVillageArena();
     }
 
@@ -385,8 +385,9 @@ export class GameScene extends Phaser.Scene {
       .setDepth(10)
       .setCollideWorldBounds(true);
     if (playerKey === 'art_shinobi') {
+      this.player.setScale(0.5);
       this.player.setOrigin(24 / 48, 44 / 48);
-      this.player.setCircle(14, 10, 20);
+      this.player.setCircle(28, 20, 40);
       playAnimSafe(this.player, 'art_shinobi_idle_down');
     } else {
       this.player.setCircle(14, 8, 8);
@@ -430,7 +431,7 @@ export class GameScene extends Phaser.Scene {
 
     // Camera
     this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
-    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.startFollow(this.player, false, 0.12, 0.12);
 
     // Input
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -469,11 +470,11 @@ export class GameScene extends Phaser.Scene {
     // Landmarks near center + deterministic village props scattered across the arena (depth 1-2, non-blocking)
     const center = WORLD_SIZE / 2;
     if (this.textures.exists('art_prop_torii')) {
-      this.add.image(center, center - 240, 'art_prop_torii').setDepth(2).setAlpha(0.92);
+      this.add.image(center, center - 240, 'art_prop_torii').setScale(0.5).setDepth(2).setAlpha(0.92);
     }
     if (this.textures.exists('art_prop_house_front')) {
-      this.add.image(center - 360, center - 260, 'art_prop_house_front').setDepth(2).setAlpha(0.9);
-      this.add.image(center + 360, center - 260, 'art_prop_house_front').setDepth(2).setAlpha(0.9);
+      this.add.image(center - 360, center - 260, 'art_prop_house_front').setScale(0.5).setDepth(2).setAlpha(0.9);
+      this.add.image(center + 360, center - 260, 'art_prop_house_front').setScale(0.5).setDepth(2).setAlpha(0.9);
     }
 
     const available = VILLAGE_DECOR_PROPS.filter((k) => this.textures.exists(k));
@@ -488,6 +489,7 @@ export class GameScene extends Phaser.Scene {
       const key = available[Math.floor(decorRng() * available.length)];
       this.add
         .image(Math.round(px), Math.round(py), key)
+        .setScale(0.5)
         .setDepth(key.includes('grass') || key.includes('pebbles') ? 1 : 2)
         .setAlpha(key.includes('grass') || key.includes('pebbles') ? 0.78 : 0.9);
     }
@@ -597,6 +599,8 @@ export class GameScene extends Phaser.Scene {
         fontSize: '12px',
         color: '#cbd5e1',
         lineSpacing: 3,
+        backgroundColor: 'rgba(15, 23, 42, 0.62)',
+        padding: { x: 5, y: 3 },
       })
       .setScrollFactor(0)
       .setDepth(101);
@@ -652,6 +656,8 @@ export class GameScene extends Phaser.Scene {
         fontSize: '15px',
         fontStyle: 'bold',
         color: '#fbbf24',
+        backgroundColor: 'rgba(15, 23, 42, 0.62)',
+        padding: { x: 5, y: 2 },
       })
       .setOrigin(1, 0)
       .setScrollFactor(0)
@@ -1414,6 +1420,9 @@ export class GameScene extends Phaser.Scene {
     const sy = Phaser.Math.Clamp(dropY, 60, WORLD_SIZE - 60);
     const scrollKey = resolveTextureKey(this, PICKUP_ART_MAP.sealed_scroll.art, 'pickup_sealed_scroll');
     const scroll = this.pickups.create(sx, sy, scrollKey) as PickupEntity;
+    if (scrollKey === PICKUP_ART_MAP.sealed_scroll.art) {
+      scroll.setScale(0.5);
+    }
     scroll.setDepth(8);
     scroll.kind = 'sealed_scroll';
     scroll.value = 1;
@@ -1553,13 +1562,14 @@ export class GameScene extends Phaser.Scene {
       enemy.bossArmorBuffUntilMs = 0;
     }
     if (artSpec && texKey === artSpec.texture) {
+      enemy.setScale(0.5);
       enemy.setOrigin(artSpec.originX, artSpec.originY);
       playAnimSafe(enemy, artSpec.anim);
-      enemy.setCircle(
-        archetype.radius,
-        enemy.width / 2 - archetype.radius,
-        Math.max(0, Math.round(enemy.height * artSpec.originY) - archetype.radius * 1.4)
-      );
+      const logicalW = enemy.width / 2;
+      const logicalH = enemy.height / 2;
+      const offsetX = logicalW / 2 - archetype.radius;
+      const offsetY = Math.max(0, Math.round(logicalH * artSpec.originY) - archetype.radius * 1.4);
+      enemy.setCircle(archetype.radius * 2, offsetX * 2, offsetY * 2);
     } else {
       enemy.setCircle(
         archetype.radius,
@@ -3144,6 +3154,7 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < 60; i++) {
         const angle = (i / 60) * Math.PI * 6;
         const proj = this.projectiles.create(this.player.x, this.player.y, kunaiKey) as ProjectileEntity;
+        if (kunaiKey === 'art_kunai') proj.setScale(0.5);
         proj.setDepth(12);
         proj.setRotation(angle);
         proj.kind = 'kunai';
@@ -3226,7 +3237,16 @@ export class GameScene extends Phaser.Scene {
         depth: 9,
       });
     }
-    this.toadSprite.setScale(isSage ? 1.35 : 0.95 + lvl * 0.03);
+    const isHdToad = this.toadSprite.texture.key === 'art_summon_toad';
+    this.toadSprite.setScale(
+      isHdToad
+        ? isSage
+          ? 0.675
+          : (0.95 + lvl * 0.03) / 2
+        : isSage
+          ? 1.35
+          : 0.95 + lvl * 0.03
+    );
     if (isSage) this.toadSprite.setTint(0xfde047);
 
     // Avança salto em andamento usando tempo da run (elapsedMs) para não cancelar em modais
@@ -3391,7 +3411,7 @@ export class GameScene extends Phaser.Scene {
         .image(this.player.x, this.player.y, cloneKey)
         .setAlpha(0.62)
         .setTint(0x93c5fd)
-        .setScale(0.84)
+        .setScale(cloneKey === 'art_shinobi' ? 0.42 : 0.84)
         .setDepth(9);
       if (cloneKey === 'art_shinobi') clone.setOrigin(24 / 48, 44 / 48);
       this.cloneSprites.push(clone);
@@ -3419,10 +3439,22 @@ export class GameScene extends Phaser.Scene {
       const angle = target
         ? Phaser.Math.Angle.Between(clone.x, clone.y, target.x, target.y)
         : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
-      const kunaiKey = resolveTextureKey(this, 'art_kunai', 'proj_kunai');
-      const proj = this.projectiles.create(clone.x, clone.y, kunaiKey) as ProjectileEntity;
+      const useShuriken = this.textures.exists('art_shuriken');
+      const cloneProjKey = useShuriken
+        ? 'art_shuriken'
+        : resolveTextureKey(this, 'art_kunai', 'proj_kunai');
+      const proj = this.projectiles.create(clone.x, clone.y, cloneProjKey) as ProjectileEntity;
+      if (useShuriken) {
+        proj.setScale(0.5);
+        proj.setCircle(24, 8, 8);
+        playAnimSafe(proj, 'art_shuriken_spin');
+      } else if (cloneProjKey === 'art_kunai') {
+        proj.setScale(0.5);
+        proj.setRotation(angle);
+      } else {
+        proj.setRotation(angle);
+      }
       proj.setDepth(12);
-      proj.setRotation(angle);
       proj.setTint(0x93c5fd);
       proj.kind = 'kunai';
       proj.damage = damage;
@@ -3474,6 +3506,7 @@ export class GameScene extends Phaser.Scene {
         this.player.y,
         kunaiKey
       ) as ProjectileEntity;
+      if (kunaiKey === 'art_kunai') proj.setScale(0.5);
       proj.setDepth(12);
       proj.setRotation(angle);
       proj.kind = 'kunai';
@@ -3541,11 +3574,13 @@ export class GameScene extends Phaser.Scene {
     ) as ProjectileEntity;
     if (fbKey === 'art_vfx_fireball') {
       proj.setRotation(angle);
-      proj.setCircle(12, 28, 8);
+      proj.setCircle(24, 56, 16);
+      proj.setScale((1 + (lvl - 1) * 0.08) / 2);
       playAnimSafe(proj, 'art_vfx_fireball_play');
+    } else {
+      proj.setScale(1 + (lvl - 1) * 0.08);
     }
     proj.setDepth(12);
-    proj.setScale(1 + (lvl - 1) * 0.08);
     proj.kind = 'fireball';
     proj.damage = Math.round(32 + (lvl - 1) * 12);
     proj.pierceLeft = 1;
@@ -3576,12 +3611,14 @@ export class GameScene extends Phaser.Scene {
         wwKey
       ) as ProjectileEntity;
       if (wwKey === 'art_vfx_water_wave') {
-        proj.setCircle(14, 26, 6);
+        proj.setCircle(28, 52, 12);
+        proj.setScale((1 + (lvl - 1) * 0.06) / 2);
         playAnimSafe(proj, 'art_vfx_water_wave_play');
+      } else {
+        proj.setScale(1 + (lvl - 1) * 0.06);
       }
       proj.setDepth(12);
       proj.setRotation(angle);
-      proj.setScale(1 + (lvl - 1) * 0.06);
       proj.kind = 'water_wave';
       proj.damage = damage;
       proj.pierceLeft = pierce;
@@ -3667,7 +3704,8 @@ export class GameScene extends Phaser.Scene {
         wbKey
       ) as ProjectileEntity;
       if (wbKey === 'art_vfx_wind') {
-        proj.setCircle(12, 28, 8);
+        proj.setScale(0.5);
+        proj.setCircle(24, 56, 16);
         playAnimSafe(proj, 'art_vfx_wind_play');
       }
       proj.setDepth(12);
@@ -3953,7 +3991,7 @@ export class GameScene extends Phaser.Scene {
         strokeThickness: 3,
       })
       .setOrigin(0.5)
-      .setDepth(30);
+      .setDepth(24);
     this.tweens.add({
       targets: txt,
       y: y - 24,
@@ -3967,7 +4005,7 @@ export class GameScene extends Phaser.Scene {
     const xpKey = resolveTextureKey(this, PICKUP_ART_MAP.xp.art, large ? 'xp_large' : 'xp_small');
     const orb = this.pickups.create(x, y, xpKey) as PickupEntity;
     if (xpKey === PICKUP_ART_MAP.xp.art) {
-      orb.setScale(large ? 0.88 : 0.62);
+      orb.setScale(large ? 0.44 : 0.31);
     }
     orb.setDepth(6);
     orb.kind = 'xp';
@@ -3978,7 +4016,7 @@ export class GameScene extends Phaser.Scene {
     const healKey = resolveTextureKey(this, PICKUP_ART_MAP.heal.art, 'pickup_onigiri');
     const item = this.pickups.create(x, y, healKey) as PickupEntity;
     if (healKey === PICKUP_ART_MAP.heal.art) {
-      item.setScale(0.85);
+      item.setScale(0.425);
     }
     item.setDepth(6);
     item.kind = 'heal';
@@ -4301,7 +4339,9 @@ export class GameScene extends Phaser.Scene {
     this.enemies.children.each((obj) => {
       const e = obj as EnemyEntity;
       if (e.active && e.archetype.isBoss && !e.isEventPillar) {
-        if (!activeBoss || e.maxHp > activeBoss.maxHp) activeBoss = e;
+        const eUid = (e.getData('uid') as number | undefined) ?? 0;
+        const activeUid = activeBoss ? ((activeBoss.getData('uid') as number | undefined) ?? 0) : -1;
+        if (!activeBoss || eUid > activeUid) activeBoss = e;
       }
       return true;
     });
@@ -4428,7 +4468,7 @@ export class GameScene extends Phaser.Scene {
       );
     }
     if (this.textures.exists('art_shinobi')) {
-      const heroPreview = this.add.sprite(w / 2, h / 2 - 186, 'art_shinobi').setScale(1.4);
+      const heroPreview = this.add.sprite(w / 2, h / 2 - 186, 'art_shinobi').setScale(0.7);
       playAnimSafe(heroPreview, 'art_shinobi_idle_down');
       extras.push(heroPreview);
     }

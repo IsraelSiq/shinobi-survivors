@@ -165,7 +165,7 @@ export function spawnArtVfx(
   const fx = scene.add
     .sprite(x, y, textureKey)
     .setDepth(opts.depth ?? 15)
-    .setScale(opts.scale ?? 1.25)
+    .setScale((opts.scale ?? 1.25) / 2)
     .setRotation(opts.rotation ?? 0)
     .setAlpha(opts.alpha ?? 1);
   if (opts.tint !== undefined) fx.setTint(opts.tint);
