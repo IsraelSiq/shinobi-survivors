@@ -2144,11 +2144,13 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'gameover';
     this.physics.world.pause();
     this.player.setVelocity(0, 0);
-    this.saveData = recordRunResult({
-      timeSec: this.elapsedMs / 1000,
-      kills: this.stats.kills,
-      level: this.stats.level,
-    });
+    if (!this.debugEnabled) {
+      this.saveData = recordRunResult({
+        timeSec: this.elapsedMs / 1000,
+        kills: this.stats.kills,
+        level: this.stats.level,
+      });
+    }
     this.refreshHud();
     this.showGameOverOverlay();
   }
