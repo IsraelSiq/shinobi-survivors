@@ -283,3 +283,26 @@ Todos os designs são **originais**: não use roupas, símbolos de clã, máscar
 6. Lobo, se a Fase 4 aprovar.
 
 Cada entrega atualiza `pack.json` e `anims.json` só com chaves novas, deixa `src/` para a sessão de código e passa pela validação do pipeline de `art-direction.md` (fundo claro e escuro, prévia ampliada, `npm test` e `npm run build`).
+
+## 5. Folhas `_full` entregues (inimigos e chefes)
+
+As 9 folhas abaixo estão em `public/assets/characters/enemies/`, registradas em `pack.json` e `anims.json` sem alterar nenhuma chave ou folha anterior (`art_enemy_*`, `art_boss_*`).
+
+| Personagem | Chave (`pack.json`) | Arquivo | Dimensões / Grade / Frame | Âncora HD | Animações (`anims.json`) |
+|---|---|---|---|---|---|
+| Shinobi Básico | `art_enemy_ronin_full` | `characters/enemies/enemy_ronin_full.png` | 960×288 · 10×3 · 96×96 | `(48, 88)` | `_idle_down` (0–3, 6 fps), `_walk_down` (4–9, 10 fps), `_idle_right` (10–13, 6 fps), `_walk_right` (14–19, 10 fps), `_idle_up` (20–23, 6 fps), `_walk_up` (24–29, 10 fps) |
+| Arqueiro Shinobi | `art_enemy_archer_full` | `characters/enemies/enemy_archer_full.png` | 384×288 · 4×3 · 96×96 | `(48, 88)` | `_idle_down` (0–3, 6 fps), `_walk_down` (4–7, 8 fps), `_attack_down` (8–11, 10 fps, uma vez) |
+| Monge de Pedra | `art_enemy_stone_fist_monk_full` | `characters/enemies/enemy_stone_fist_monk_full.png` | 384×288 · 4×3 · 96×96 | `(48, 88)` | `_idle_down` (0–3, 6 fps), `_walk_down` (4–7, 8 fps), `_attack_down` (8–11, 10 fps, uma vez) |
+| Espectro | `art_enemy_ghost_full` | `characters/enemies/enemy_ghost_full.png` | 384×288 · 4×3 · 96×96 | `(48, 48)` | `_idle_down` (0–3, 6 fps), `_walk_down` (4–7, 8 fps), `_attack_down` (8–11, 10 fps, uma vez) |
+| Corvo Espião | `art_enemy_crow_full` | `characters/enemies/enemy_crow_full.png` | 384×288 · 4×3 · 96×96 | `(48, 48)` | `_idle_down` (0–3, 6 fps), `_walk_down` (4–7, 10 fps), `_special` (8–11, 10 fps, uma vez) |
+| Chefe Oni Samurai | `art_boss_oni_samurai_full` | `characters/enemies/boss_oni_samurai_full.png` | 704×704 · 4×4 · 176×176 | `(88, 162)` | `_idle` (0–3, 7 fps), `_attack_sword` (4–7, 10 fps, uma vez), `_special_slam` (8–11, 10 fps, uma vez), `_hit` (12, 12 fps, uma vez), `_death` (12–15, 8 fps, uma vez) |
+| Chefe Mestre do Genjutsu | `art_boss_genjutsu_master_full` | `characters/enemies/boss_genjutsu_master_full.png` | 704×704 · 4×4 · 176×176 | `(88, 162)` · vórtices `(88, 96)` | `_idle` (0–3, 7 fps), `_attack_barrage` (4–7, 10 fps, uma vez), `_special_teleport` (8–11, 10 fps, uma vez), `_hit` (12, 12 fps, uma vez), `_death` (12–15, 8 fps, uma vez) |
+| Chefe Besta de Caudas | `art_boss_tailed_beast_full` | `characters/enemies/boss_tailed_beast_full.png` | 896×896 · 4×4 · 224×224 | `(112, 206)` | `_idle` (0–3, 7 fps), `_attack_claw` (4–7, 10 fps, uma vez), `_special_blast` (8–11, 10 fps, uma vez), `_hit` (12, 12 fps, uma vez), `_death` (12–15, 8 fps, uma vez) |
+| Chefe Besta de Dez Caudas | `art_boss_ten_tails_beast_full` | `characters/enemies/boss_ten_tails_beast_full.png` | 1024×1024 · 4×4 · 256×256 | `(128, 236)` | `_idle` (0–3, 7 fps), `_attack_slam` (4–7, 10 fps, uma vez), `_special_beam` (8–11, 10 fps, uma vez), `_hit` (12, 12 fps, uma vez), `_death` (12–15, 8 fps, uma vez) |
+
+Notas de escala para integração em `src/` (densidade 2×, escala visual `0.5` no jogo):
+- Inimigos comuns: frame `96×96` → `48×48` lógicos (`originY: 44/48` para terrestres; `0.5` para Espectro e Corvo Espião).
+- Chefes padrão (Oni Samurai e Mestre do Genjutsu): frame `176×176` → `88×88` lógicos (`originY: 81/88`).
+- Besta de Caudas: frame `224×224` → `112×112` lógicos (`originY: 206/224`).
+- Besta de Dez Caudas: frame `256×256` → `128×128` lógicos (`originY: 236/256`).
+
