@@ -151,12 +151,27 @@ export interface SaveData {
   totalRuns: number;
 }
 
+export type BossArchetypeId = 'oni_boss' | 'rogue_cloak';
+
+export type BossAttackId =
+  | 'oni_crimson_dash'
+  | 'oni_seismic_slam'
+  | 'oni_blade_fan'
+  | 'oni_war_call'
+  | 'genjutsu_orb_barrage'
+  | 'genjutsu_nightmare_zones'
+  | 'genjutsu_shadow_blink'
+  | 'genjutsu_mirror_beam';
+
 export interface EnemyArchetype {
   id: 'bandit' | 'kunoichi' | 'samurai' | 'oni_boss' | 'rogue_cloak';
+  displayName?: string;
   textureKey: string;
   hp: number;
   speed: number;
   damage: number;
+  /** Damage reduction ratio in [0, 0.75] (e.g. 0.35 = 35% reduced incoming damage). */
+  defense: number;
   xpValue: number;
   radius: number;
   isBoss?: boolean;

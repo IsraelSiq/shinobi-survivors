@@ -27,10 +27,17 @@ import {
   pickNextDynamicEvent,
   rollSpecialCardOptions,
 } from '../events';
+import {
+  applyEnemyDefense,
+  computeDifficultyState,
+  pickNextBossAttack,
+} from '../difficulty';
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
 import type {
   AnbuSkillId,
+  BossArchetypeId,
+  BossAttackId,
   DynamicEventId,
   ElementDefinition,
   EnemyArchetype,
@@ -87,6 +94,9 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   archetype: EnemyArchetype;
   hp: number;
   maxHp: number;
+  defense: number;
+  scaledDamage: number;
+  scaledSpeed: number;
   slowUntil: number;
   stunUntil: number;
   burnUntil: number;
@@ -97,8 +107,32 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   hitFlashUntil: number;
   paleMoonUntilMs?: number;
   paleMoonAccumDmg?: number;
+  nextBossAttackMs?: number;
+  lastBossAttackId?: BossAttackId | null;
+  bossDashUntilMs?: number;
+  bossDashVx?: number;
+  bossDashVy?: number;
+  bossArmorBuffUntilMs?: number;
   isEventPillar?: boolean;
   isEventRogue?: boolean;
+}
+
+interface EnemyProjectileEntity extends Phaser.Physics.Arcade.Sprite {
+  damage: number;
+  slowMs?: number;
+  expiresAt: number;
+}
+
+interface PendingBossTelegraph {
+  boss: EnemyEntity;
+  attackId: BossAttackId;
+  executeAtMs: number;
+  visuals: Phaser.GameObjects.GameObject[];
+  targetX: number;
+  targetY: number;
+  angle: number;
+  extraPoints?: Array<{ x: number; y: number }>;
+  damage: number;
 }
 
 interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
@@ -146,7 +180,11 @@ export class GameScene extends Phaser.Scene {
 
   private enemies!: Phaser.Physics.Arcade.Group;
   private projectiles!: Phaser.Physics.Arcade.Group;
+  private enemyProjectiles!: Phaser.Physics.Arcade.Group;
   private pickups!: Phaser.Physics.Arcade.Group;
+  private bossTelegraphs: PendingBossTelegraph[] = [];
+  private bossSpawnCount = 0;
+  private playerSlowUntilMs = 0;
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: {
@@ -169,6 +207,7 @@ export class GameScene extends Phaser.Scene {
     U: Phaser.Input.Keyboard.Key;
     F: Phaser.Input.Keyboard.Key;
     K: Phaser.Input.Keyboard.Key;
+    B: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -267,8 +306,13 @@ export class GameScene extends Phaser.Scene {
   private xpBarFill!: Phaser.GameObjects.Rectangle;
   private levelText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
+  private difficultyText!: Phaser.GameObjects.Text;
   private killsText!: Phaser.GameObjects.Text;
   private skillsHudText!: Phaser.GameObjects.Text;
+  private bossBarBg!: Phaser.GameObjects.Rectangle;
+  private bossBarFill!: Phaser.GameObjects.Rectangle;
+  private bossBarText!: Phaser.GameObjects.Text;
+  private bossBarMaxW = 280;
   private dodgeBtnBg!: Phaser.GameObjects.Arc;
   private dodgeBtnLabel!: Phaser.GameObjects.Text;
   private ultimateBtnBg!: Phaser.GameObjects.Arc;
@@ -351,6 +395,7 @@ export class GameScene extends Phaser.Scene {
     // Groups
     this.enemies = this.physics.add.group();
     this.projectiles = this.physics.add.group();
+    this.enemyProjectiles = this.physics.add.group();
     this.pickups = this.physics.add.group();
 
     // Collisions
@@ -365,6 +410,13 @@ export class GameScene extends Phaser.Scene {
       this.player,
       this.enemies,
       this.handlePlayerHit as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
+      this
+    );
+    this.physics.add.overlap(
+      this.player,
+      this.enemyProjectiles,
+      this.handleEnemyProjectileHit as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
@@ -402,6 +454,7 @@ export class GameScene extends Phaser.Scene {
       U: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.U),
       F: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.F),
       K: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.K),
+      B: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.B),
     };
 
     this.setupVirtualJoystick();
@@ -558,6 +611,42 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(101);
 
+    this.difficultyText = this.add
+      .text(0, 44, 'DIF 1 • Patrulha', {
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#fca5a5',
+      })
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(101);
+
+    this.bossBarBg = this.add
+      .rectangle(0, 0, 284, 18, 0x0f172a, 0.9)
+      .setStrokeStyle(2, 0xef4444, 0.95)
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(103)
+      .setVisible(false);
+    this.bossBarFill = this.add
+      .rectangle(0, 0, 280, 14, 0xdc2626, 1)
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(104)
+      .setVisible(false);
+    this.bossBarText = this.add
+      .text(0, 0, '', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fef2f2',
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 0.5)
+      .setScrollFactor(0)
+      .setDepth(105)
+      .setVisible(false);
+
     this.killsText = this.add
       .text(0, 24, 'KILLS: 0', {
         fontSize: '15px',
@@ -682,7 +771,16 @@ export class GameScene extends Phaser.Scene {
     this.skillsHudText.setWordWrapWidth(Math.max(160, w - 32), true);
 
     this.timerText.setFontSize(narrow ? '18px' : '22px');
-    this.timerText.setPosition(narrow ? Math.max(w / 2, 16 + this.hpBarBg.width + 44) : w / 2, 22);
+    const timerX = narrow ? Math.max(w / 2, 16 + this.hpBarBg.width + 44) : w / 2;
+    this.timerText.setPosition(timerX, 22);
+    this.difficultyText.setPosition(timerX, narrow ? 42 : 46);
+    this.bossBarMaxW = Math.min(320, Math.max(180, w - 40));
+    this.bossBarBg.width = this.bossBarMaxW + 4;
+    const bossBarY = h - (narrow ? 124 : 34);
+    this.bossBarBg.setPosition(w / 2, bossBarY);
+    this.bossBarFill.setPosition(w / 2 - this.bossBarMaxW / 2, bossBarY);
+    this.bossBarText.setPosition(w / 2, bossBarY);
+    this.bossBarText.setFontSize(w < 380 ? '9px' : '11px');
     this.killsText.setFontSize(narrow ? '13px' : '15px');
     this.killsText.setPosition(w - 16, 24);
     this.dodgeBtnBg.setPosition(w - 58, h - 62);
@@ -695,13 +793,13 @@ export class GameScene extends Phaser.Scene {
     if (w < 420) {
       this.debugHudText
         .setFontSize('9px')
-        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage')
+        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage B:Boss')
         .setWordWrapWidth(Math.max(130, w - 185), true)
         .setPosition(8, h - 8);
     } else {
       this.debugHudText
         .setFontSize('11px')
-        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage')
+        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage B=Chefe')
         .setWordWrapWidth(Math.max(220, w - 200), true)
         .setPosition(16, h - 12);
     }
@@ -751,6 +849,8 @@ export class GameScene extends Phaser.Scene {
     this.pendingGuaranteedAnbu = false;
     this.pendingGuaranteedDual = false;
     this.pendingGuaranteedTriple = false;
+    this.bossSpawnCount = 0;
+    this.playerSlowUntilMs = 0;
     this.isFiringUltimate = false;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
@@ -785,7 +885,14 @@ export class GameScene extends Phaser.Scene {
     this.clearActiveEvent();
     this.enemies.clear(true, true);
     this.projectiles.clear(true, true);
+    this.enemyProjectiles.clear(true, true);
     this.pickups.clear(true, true);
+    for (const tg of this.bossTelegraphs) {
+      for (const v of tg.visuals) {
+        if (v.active) v.destroy();
+      }
+    }
+    this.bossTelegraphs = [];
     for (const clone of this.cloneSprites) {
       clone.destroy();
     }
@@ -876,6 +983,8 @@ export class GameScene extends Phaser.Scene {
     this.updateSpawning();
     this.updateDynamicEvents(dt);
     this.updateEnemies();
+    this.updateBossTelegraphs();
+    this.updateEnemyProjectiles();
     this.updateSkills();
     this.updateProjectiles();
     this.updatePickups(dt);
@@ -972,6 +1081,13 @@ export class GameScene extends Phaser.Scene {
       }
       this.showBanner('DEBUG: KAGE NV.60 + FUSÃO TRIPLA LIBERADA!', '#facc15');
       this.openNextProgressionModal();
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.B)) {
+      const bossArch =
+        this.bossSpawnCount % 2 === 0 ? ENEMY_ARCHETYPES.oni_boss : ENEMY_ARCHETYPES.rogue_cloak;
+      this.bossSpawnCount += 1;
+      const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
+      this.spawnEnemy(bossArch, diff.hpScale, diff);
+      this.showBanner(`DEBUG: ${(bossArch.displayName ?? 'CHEFE').toUpperCase()} INVOCADO!`, '#ef4444');
     }
   }
 
@@ -1060,7 +1176,11 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.player.setVelocity(mx * this.stats.moveSpeed, my * this.stats.moveSpeed);
+    const slowMult = this.elapsedMs < this.playerSlowUntilMs ? 0.62 : 1;
+    this.player.setVelocity(
+      mx * this.stats.moveSpeed * slowMult,
+      my * this.stats.moveSpeed * slowMult
+    );
   }
 
   private tryDodge(): void {
@@ -1143,30 +1263,33 @@ export class GameScene extends Phaser.Scene {
 
   private updateSpawning(): void {
     const sec = this.elapsedMs / 1000;
+    const diff = computeDifficultyState(sec, this.stats.level);
 
     if (sec >= this.nextBossSec) {
       this.nextBossSec += 60;
-      this.spawnEnemy(ENEMY_ARCHETYPES.oni_boss, 1 + sec / 120);
-      this.showBanner('ONI CHEFE CHEGOU!', '#fbbf24');
+      const bossArch =
+        this.bossSpawnCount % 2 === 0 ? ENEMY_ARCHETYPES.oni_boss : ENEMY_ARCHETYPES.rogue_cloak;
+      this.bossSpawnCount += 1;
+      this.spawnEnemy(bossArch, diff.hpScale, diff);
+      const bossName = (bossArch.displayName ?? 'CHEFE').toUpperCase();
+      this.showBanner(`CHEFE ${bossName} CHEGOU!`, '#fbbf24');
     }
 
     if (this.elapsedMs < this.nextSpawnMs) return;
 
-    const maxEnemies = Math.min(130, 28 + Math.floor(sec * 1.1));
-    const spawnInterval = Math.max(220, 920 - sec * 6.5);
-    this.nextSpawnMs = this.elapsedMs + spawnInterval;
+    this.nextSpawnMs = this.elapsedMs + diff.spawnIntervalMs;
 
-    if (this.enemies.countActive(true) >= maxEnemies) return;
+    if (this.enemies.countActive(true) >= diff.maxEnemies) return;
 
-    const packSize = sec > 75 ? 3 : sec > 30 ? 2 : 1;
-    const hpScale = 1 + sec / 95;
-
-    for (let i = 0; i < packSize; i++) {
+    for (let i = 0; i < diff.packSize; i++) {
       const roll = this.rng();
       let archetype = ENEMY_ARCHETYPES.bandit;
-      if (sec > 35 && roll < 0.24) archetype = ENEMY_ARCHETYPES.samurai;
-      else if (sec > 15 && roll < 0.52) archetype = ENEMY_ARCHETYPES.kunoichi;
-      this.spawnEnemy(archetype, hpScale);
+      if (diff.samuraiChance > 0 && roll < diff.samuraiChance) {
+        archetype = ENEMY_ARCHETYPES.samurai;
+      } else if (diff.kunoichiChance > 0 && roll < diff.samuraiChance + diff.kunoichiChance) {
+        archetype = ENEMY_ARCHETYPES.kunoichi;
+      }
+      this.spawnEnemy(archetype, diff.hpScale, diff);
     }
   }
 
@@ -1238,11 +1361,15 @@ export class GameScene extends Phaser.Scene {
           hp: 90,
           speed: 0,
           damage: 0,
+          defense: 0,
           xpValue: 18,
           radius: 18,
         };
         pillar.maxHp = Math.round(90 * (1 + this.elapsedMs / 120000));
         pillar.hp = pillar.maxHp;
+        pillar.defense = 0;
+        pillar.scaledDamage = 0;
+        pillar.scaledSpeed = 0;
         pillar.slowUntil = 0;
         pillar.stunUntil = 0;
         pillar.burnUntil = 0;
@@ -1388,7 +1515,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnEnemy(archetype: EnemyArchetype, hpScale: number): EnemyEntity {
+  private spawnEnemy(
+    archetype: EnemyArchetype,
+    hpScale: number,
+    diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level)
+  ): EnemyEntity {
     const cam = this.cameras.main;
     const spawnDist = Math.max(cam.width, cam.height) * 0.56 + 70;
     const angle = this.rng() * Math.PI * 2;
@@ -1403,6 +1534,10 @@ export class GameScene extends Phaser.Scene {
     enemy.archetype = archetype;
     enemy.maxHp = Math.round(archetype.hp * hpScale);
     enemy.hp = enemy.maxHp;
+    const extraDef = archetype.isBoss || archetype.id === 'samurai' ? diff.defenseBonus : diff.defenseBonus * 0.4;
+    enemy.defense = Math.min(0.75, Number((archetype.defense + extraDef).toFixed(3)));
+    enemy.scaledDamage = Math.max(1, Math.round(archetype.damage * diff.damageScale));
+    enemy.scaledSpeed = Math.round(archetype.speed * diff.speedScale);
     enemy.slowUntil = 0;
     enemy.stunUntil = 0;
     enemy.burnUntil = 0;
@@ -1411,6 +1546,12 @@ export class GameScene extends Phaser.Scene {
     enemy.nextPoisonTickMs = 0;
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
+    if (archetype.isBoss) {
+      enemy.nextBossAttackMs = this.elapsedMs + 2400;
+      enemy.lastBossAttackId = null;
+      enemy.bossDashUntilMs = 0;
+      enemy.bossArmorBuffUntilMs = 0;
+    }
     if (artSpec && texKey === artSpec.texture) {
       enemy.setOrigin(artSpec.originX, artSpec.originY);
       playAnimSafe(enemy, artSpec.anim);
@@ -1467,13 +1608,365 @@ export class GameScene extends Phaser.Scene {
         return true;
       }
 
+      if (enemy.archetype.isBoss && enemy.bossDashUntilMs && this.elapsedMs < enemy.bossDashUntilMs) {
+        enemy.setVelocity(enemy.bossDashVx ?? 0, enemy.bossDashVy ?? 0);
+        return true;
+      }
+
       const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
       const slowFactor = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
-      const speed = enemy.archetype.speed * slowFactor;
+      const baseSpeed = enemy.scaledSpeed || enemy.archetype.speed;
+      const speed = baseSpeed * slowFactor;
       enemy.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       enemy.setFlipX(this.player.x < enemy.x);
+
+      if (
+        enemy.archetype.isBoss &&
+        (enemy.archetype.id === 'oni_boss' || enemy.archetype.id === 'rogue_cloak') &&
+        this.elapsedMs >= (enemy.nextBossAttackMs ?? 0)
+      ) {
+        this.scheduleBossSpecialAttack(enemy, enemy.archetype.id);
+      }
       return true;
     });
+  }
+
+  private scheduleBossSpecialAttack(boss: EnemyEntity, bossId: BossArchetypeId): void {
+    const spec = pickNextBossAttack(bossId, boss.lastBossAttackId ?? null, this.rng);
+    boss.lastBossAttackId = spec.id;
+    const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
+    const cdScale = Math.max(0.68, 1 - (diff.tier - 1) * 0.035);
+    boss.nextBossAttackMs = this.elapsedMs + spec.telegraphMs + Math.round(spec.cooldownMs * cdScale);
+
+    const angle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
+    const dmg = Math.max(10, Math.round((boss.scaledDamage || boss.archetype.damage) * spec.damageMultiplier));
+    const visuals: Phaser.GameObjects.GameObject[] = [];
+    let extraPoints: Array<{ x: number; y: number }> | undefined;
+
+    const label = this.add
+      .text(boss.x, boss.y - 54, spec.name.toUpperCase(), {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: spec.accentHex,
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(20);
+    visuals.push(label);
+
+    switch (spec.id) {
+      case 'oni_crimson_dash': {
+        const dashLen = 300;
+        const line = this.add
+          .rectangle(
+            boss.x + Math.cos(angle) * (dashLen / 2),
+            boss.y + Math.sin(angle) * (dashLen / 2),
+            dashLen,
+            34,
+            spec.accentColor,
+            0.25
+          )
+          .setStrokeStyle(2, spec.accentColor, 0.9)
+          .setRotation(angle)
+          .setDepth(5);
+        visuals.push(line);
+        break;
+      }
+      case 'oni_seismic_slam': {
+        const ring = this.add
+          .circle(boss.x, boss.y, 175, spec.accentColor, 0.22)
+          .setStrokeStyle(3, 0xfef08a, 0.95)
+          .setDepth(5);
+        visuals.push(ring);
+        break;
+      }
+      case 'oni_blade_fan': {
+        for (let i = -3; i <= 3; i++) {
+          const a = angle + i * 0.2;
+          const ray = this.add
+            .rectangle(
+              boss.x + Math.cos(a) * 110,
+              boss.y + Math.sin(a) * 110,
+              220,
+              6,
+              spec.accentColor,
+              0.35
+            )
+            .setRotation(a)
+            .setDepth(5);
+          visuals.push(ray);
+        }
+        break;
+      }
+      case 'oni_war_call': {
+        const outer = this.add
+          .circle(boss.x, boss.y, 240, spec.accentColor, 0.16)
+          .setStrokeStyle(3, spec.accentColor, 0.9)
+          .setDepth(5);
+        const inner = this.add
+          .circle(boss.x, boss.y, 105, 0x0f172a, 0.1)
+          .setStrokeStyle(2, 0xfef08a, 0.85)
+          .setDepth(5);
+        visuals.push(outer, inner);
+        break;
+      }
+      case 'genjutsu_orb_barrage': {
+        const aura = this.add
+          .circle(boss.x, boss.y, 64, spec.accentColor, 0.28)
+          .setStrokeStyle(3, 0xe9d5ff, 0.95)
+          .setDepth(5);
+        visuals.push(aura);
+        break;
+      }
+      case 'genjutsu_nightmare_zones': {
+        extraPoints = [
+          { x: this.player.x, y: this.player.y },
+          {
+            x: Phaser.Math.Clamp(this.player.x + Math.cos(angle + 1.4) * 125, 60, WORLD_SIZE - 60),
+            y: Phaser.Math.Clamp(this.player.y + Math.sin(angle + 1.4) * 125, 60, WORLD_SIZE - 60),
+          },
+          {
+            x: Phaser.Math.Clamp(this.player.x + Math.cos(angle - 1.4) * 125, 60, WORLD_SIZE - 60),
+            y: Phaser.Math.Clamp(this.player.y + Math.sin(angle - 1.4) * 125, 60, WORLD_SIZE - 60),
+          },
+        ];
+        for (const pt of extraPoints) {
+          const z = this.add
+            .circle(pt.x, pt.y, 84, spec.accentColor, 0.24)
+            .setStrokeStyle(2.5, 0xf3e8ff, 0.95)
+            .setDepth(5);
+          visuals.push(z);
+        }
+        break;
+      }
+      case 'genjutsu_shadow_blink': {
+        const blinkX = Phaser.Math.Clamp(
+          this.player.x - Math.cos(angle) * 76,
+          60,
+          WORLD_SIZE - 60
+        );
+        const blinkY = Phaser.Math.Clamp(
+          this.player.y - Math.sin(angle) * 76,
+          60,
+          WORLD_SIZE - 60
+        );
+        extraPoints = [{ x: blinkX, y: blinkY }];
+        const mark = this.add
+          .circle(blinkX, blinkY, 120, spec.accentColor, 0.2)
+          .setStrokeStyle(3, 0xfda4af, 0.95)
+          .setDepth(5);
+        visuals.push(mark);
+        break;
+      }
+      case 'genjutsu_mirror_beam': {
+        const base = this.rng() < 0.5 ? 0 : Math.PI / 4;
+        extraPoints = [{ x: base, y: 0 }];
+        for (let k = 0; k < 4; k++) {
+          const a = base + (k * Math.PI) / 2;
+          const beam = this.add
+            .rectangle(
+              boss.x + Math.cos(a) * 200,
+              boss.y + Math.sin(a) * 200,
+              400,
+              14,
+              spec.accentColor,
+              0.28
+            )
+            .setRotation(a)
+            .setDepth(5);
+          visuals.push(beam);
+        }
+        break;
+      }
+    }
+
+    this.bossTelegraphs.push({
+      boss,
+      attackId: spec.id,
+      executeAtMs: this.elapsedMs + spec.telegraphMs,
+      visuals,
+      targetX: this.player.x,
+      targetY: this.player.y,
+      angle,
+      extraPoints,
+      damage: dmg,
+    });
+  }
+
+  private spawnEnemyProjectile(
+    x: number,
+    y: number,
+    angle: number,
+    speed: number,
+    damage: number,
+    color: number,
+    lifeMs = 2400,
+    slowMs = 0
+  ): void {
+    const proj = this.enemyProjectiles.create(x, y, 'proj_fireball') as EnemyProjectileEntity;
+    proj.setDepth(13);
+    proj.setTint(color);
+    proj.setScale(0.95);
+    proj.setRotation(angle);
+    proj.setCircle(9, proj.width / 2 - 9, proj.height / 2 - 9);
+    proj.damage = damage;
+    proj.slowMs = slowMs;
+    proj.expiresAt = this.elapsedMs + lifeMs;
+    proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+  }
+
+  private updateBossTelegraphs(): void {
+    if (this.bossTelegraphs.length === 0) return;
+    const remaining: PendingBossTelegraph[] = [];
+    for (const tg of this.bossTelegraphs) {
+      if (!tg.boss.active) {
+        for (const v of tg.visuals) {
+          if (v.active) v.destroy();
+        }
+        continue;
+      }
+      if (this.elapsedMs < tg.executeAtMs) {
+        remaining.push(tg);
+        continue;
+      }
+      for (const v of tg.visuals) {
+        if (v.active) v.destroy();
+      }
+      this.executeBossAttack(tg);
+    }
+    this.bossTelegraphs = remaining;
+  }
+
+  private executeBossAttack(tg: PendingBossTelegraph): void {
+    const boss = tg.boss;
+    const bx = boss.x;
+    const by = boss.y;
+
+    switch (tg.attackId) {
+      case 'oni_crimson_dash': {
+        boss.bossDashUntilMs = this.elapsedMs + 560;
+        boss.bossDashVx = Math.cos(tg.angle) * 460;
+        boss.bossDashVy = Math.sin(tg.angle) * 460;
+        this.spawnFusionBlast(bx, by, 72, 0xef4444, 0xfca5a5);
+        break;
+      }
+      case 'oni_seismic_slam': {
+        this.spawnFusionBlast(bx, by, 175, 0xf97316, 0xfef08a);
+        this.cameras.main.shake(140, 0.007);
+        const dist = Phaser.Math.Distance.Between(bx, by, this.player.x, this.player.y);
+        if (dist <= 175 + 14) {
+          this.damagePlayerAmount(tg.damage);
+        }
+        break;
+      }
+      case 'oni_blade_fan': {
+        for (let i = -3; i <= 3; i++) {
+          const a = tg.angle + i * 0.2;
+          this.spawnEnemyProjectile(bx, by, a, 320, tg.damage, 0xfbbf24, 2400);
+        }
+        break;
+      }
+      case 'oni_war_call': {
+        this.spawnFusionBlast(bx, by, 240, 0xdc2626, 0xfef08a);
+        boss.bossArmorBuffUntilMs = this.elapsedMs + 3500;
+        const dist = Phaser.Math.Distance.Between(bx, by, this.player.x, this.player.y);
+        if (dist >= 95 && dist <= 245) {
+          this.damagePlayerAmount(tg.damage);
+        }
+        const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
+        if (this.enemies.countActive(true) < diff.maxEnemies + 8) {
+          for (let i = 0; i < 3; i++) {
+            const minionArch = i === 0 ? ENEMY_ARCHETYPES.samurai : ENEMY_ARCHETYPES.bandit;
+            const m = this.spawnEnemy(minionArch, diff.hpScale * 0.85, diff);
+            const ma = (i * Math.PI * 2) / 3;
+            m.setPosition(
+              Phaser.Math.Clamp(bx + Math.cos(ma) * 90, 40, WORLD_SIZE - 40),
+              Phaser.Math.Clamp(by + Math.sin(ma) * 90, 40, WORLD_SIZE - 40)
+            );
+          }
+        }
+        break;
+      }
+      case 'genjutsu_orb_barrage': {
+        const count = 10;
+        for (let i = 0; i < count; i++) {
+          const a = tg.angle + (i * Math.PI * 2) / count;
+          this.spawnEnemyProjectile(bx, by, a, 275, tg.damage, 0xa855f7, 2600);
+        }
+        break;
+      }
+      case 'genjutsu_nightmare_zones': {
+        const pts = tg.extraPoints ?? [{ x: tg.targetX, y: tg.targetY }];
+        let hit = false;
+        for (const pt of pts) {
+          this.spawnFusionBlast(pt.x, pt.y, 84, 0xc084fc, 0xf3e8ff);
+          if (!hit && Phaser.Math.Distance.Between(pt.x, pt.y, this.player.x, this.player.y) <= 84 + 14) {
+            hit = true;
+            this.damagePlayerAmount(tg.damage, 1200);
+          }
+        }
+        break;
+      }
+      case 'genjutsu_shadow_blink': {
+        const dest = tg.extraPoints?.[0] ?? { x: tg.targetX, y: tg.targetY };
+        this.spawnFusionBlast(bx, by, 55, 0x9f1239, 0xfda4af);
+        boss.setPosition(dest.x, dest.y);
+        this.spawnFusionBlast(dest.x, dest.y, 120, 0xe11d48, 0xfda4af);
+        if (Phaser.Math.Distance.Between(dest.x, dest.y, this.player.x, this.player.y) <= 120 + 14) {
+          this.damagePlayerAmount(tg.damage);
+        }
+        break;
+      }
+      case 'genjutsu_mirror_beam': {
+        const base = tg.extraPoints?.[0]?.x ?? 0;
+        for (let k = 0; k < 4; k++) {
+          const a = base + (k * Math.PI) / 2;
+          for (let step = 0; step < 3; step++) {
+            this.spawnEnemyProjectile(
+              bx + Math.cos(a) * step * 28,
+              by + Math.sin(a) * step * 28,
+              a,
+              360,
+              tg.damage,
+              0xf43f5e,
+              1900,
+              1500
+            );
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  private updateEnemyProjectiles(): void {
+    this.enemyProjectiles.children.each((obj) => {
+      const proj = obj as EnemyProjectileEntity;
+      if (!proj.active) return true;
+      if (
+        this.elapsedMs >= proj.expiresAt ||
+        proj.x < 0 ||
+        proj.x > WORLD_SIZE ||
+        proj.y < 0 ||
+        proj.y > WORLD_SIZE
+      ) {
+        proj.destroy();
+      }
+      return true;
+    });
+  }
+
+  private handleEnemyProjectileHit(
+    _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
+    projObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
+  ): void {
+    const proj = projObj as EnemyProjectileEntity;
+    if (!proj.active) return;
+    const dmg = proj.damage;
+    const slowMs = proj.slowMs ?? 0;
+    proj.destroy();
+    this.damagePlayerAmount(dmg, slowMs);
   }
 
   private getSkillCooldownMult(): number {
@@ -1506,7 +1999,7 @@ export class GameScene extends Phaser.Scene {
     // 1. Arma Base: Kunai Veloz (Nv. 1..10)
     if (this.elapsedMs >= this.nextKunaiMs) {
       const lvl = this.skills.kunai;
-      const cooldown = Math.round(Math.max(220, 620 - (lvl - 1) * 44) * cdMult);
+      const cooldown = Math.round(Math.max(280, 880 - (lvl - 1) * 62) * cdMult);
       this.nextKunaiMs = this.elapsedMs + cooldown;
       this.fireKunai(lvl);
     }
@@ -1532,8 +2025,8 @@ export class GameScene extends Phaser.Scene {
         .setRadius(radius * pulseScale);
 
       if (this.elapsedMs >= this.nextGenjutsuTickMs) {
-        this.nextGenjutsuTickMs = this.elapsedMs + Math.round(340 * cdMult);
-        const tickDamage = Math.round(7 + lvl * 3.8);
+        this.nextGenjutsuTickMs = this.elapsedMs + Math.round(380 * cdMult);
+        const tickDamage = Math.round(5 + lvl * 3.2);
         this.enemies.children.each((obj) => {
           const enemy = obj as EnemyEntity;
           if (!enemy.active) return true;
@@ -2969,7 +3462,7 @@ export class GameScene extends Phaser.Scene {
     const count = lvl >= 9 ? 6 : lvl >= 6 ? 5 : lvl >= 4 ? 3 : lvl >= 2 ? 2 : 1;
     const windPierce = this.stats.elements.includes('vento') ? 1 : 0;
     const pierce = (lvl >= 8 ? 4 : lvl >= 5 ? 3 : lvl >= 3 ? 2 : 1) + windPierce;
-    const damage = Math.round(14 + (lvl - 1) * 4.8);
+    const damage = Math.round(9 + (lvl - 1) * 3.8);
     const spread = 0.14;
 
     for (let i = 0; i < count; i++) {
@@ -2989,15 +3482,15 @@ export class GameScene extends Phaser.Scene {
       proj.explosionRadius = 0;
       proj.knockback = 0;
       proj.slowMs = 0;
-      proj.expiresAt = this.elapsedMs + Math.round(1400 * this.getRangeMult());
+      proj.expiresAt = this.elapsedMs + Math.round(1350 * this.getRangeMult());
       proj.hitIds = new Set();
-      proj.setVelocity(Math.cos(angle) * 560, Math.sin(angle) * 560);
+      proj.setVelocity(Math.cos(angle) * 470, Math.sin(angle) * 470);
     }
   }
 
   private triggerTaijutsuKick(lvl: number): void {
     const radius = 84 + (lvl - 1) * 16;
-    const damage = Math.round(24 + (lvl - 1) * 11);
+    const damage = Math.round(18 + (lvl - 1) * 9.5);
     const knockback = 250 + (lvl - 1) * 45;
 
     spawnArtVfx(this, 'art_vfx_slash', 'art_vfx_slash_play', this.player.x, this.player.y, {
@@ -3363,6 +3856,15 @@ export class GameScene extends Phaser.Scene {
       finalColor = 0xfef08a;
     }
 
+    const baseDef = enemy.defense ?? enemy.archetype.defense ?? 0;
+    const effectiveDef =
+      enemy.bossArmorBuffUntilMs && this.elapsedMs < enemy.bossArmorBuffUntilMs
+        ? Math.min(0.75, baseDef + 0.15)
+        : baseDef;
+    if (effectiveDef > 0) {
+      finalAmount = applyEnemyDefense(finalAmount, effectiveDef);
+    }
+
     enemy.hp -= finalAmount;
     if (enemy.paleMoonUntilMs && this.elapsedMs < enemy.paleMoonUntilMs) {
       enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + amount;
@@ -3540,16 +4042,26 @@ export class GameScene extends Phaser.Scene {
     _playerObj: Phaser.Types.Physics.Arcade.GameObjectWithBody,
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
+    const enemy = enemyObj as EnemyEntity;
+    if (!enemy.active || enemy.isEventPillar) return;
+    const rawDamage = enemy.scaledDamage || enemy.archetype.damage;
+    if (rawDamage <= 0) return;
+    this.damagePlayerAmount(rawDamage);
+  }
+
+  private damagePlayerAmount(rawDamage: number, slowMs = 0): void {
     if (this.phase !== 'playing') return;
     if (this.debugGodMode) return;
     if (this.elapsedMs < this.invulnUntilMs) return;
-    const enemy = enemyObj as EnemyEntity;
-    if (!enemy.active || enemy.isEventPillar || enemy.archetype.damage <= 0) return;
+    if (rawDamage <= 0) return;
 
     this.invulnUntilMs = this.elapsedMs + PLAYER_BASE.invulnAfterHitMs;
+    if (slowMs > 0) {
+      this.playerSlowUntilMs = Math.max(this.playerSlowUntilMs, this.elapsedMs + slowMs);
+    }
 
     // Terra — Pele de Rocha: -18% dano recebido + escudo absorvedor
-    let incoming = enemy.archetype.damage;
+    let incoming = rawDamage;
     if (this.stats.elements.includes('terra')) {
       incoming = Math.max(1, Math.round(incoming * 0.82));
       this.nextEarthShieldMs = this.elapsedMs + PLAYER_BASE.earthShieldRechargeMs;
@@ -3780,8 +4292,40 @@ export class GameScene extends Phaser.Scene {
     const rankInfo = RANK_BY_ID[this.stats.rank];
     this.levelText.setColor(rankInfo.color);
     this.levelText.setText(`${rankInfo.label.toUpperCase()} • LVL ${this.stats.level}`);
+    const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
     this.timerText.setText(formatTime(this.elapsedMs / 1000));
+    this.difficultyText.setText(`DIF ${diff.tier} • ${diff.tierLabel}`);
     this.killsText.setText(`KILLS: ${this.stats.kills}`);
+
+    let activeBoss: EnemyEntity | null = null;
+    this.enemies.children.each((obj) => {
+      const e = obj as EnemyEntity;
+      if (e.active && e.archetype.isBoss && !e.isEventPillar) {
+        if (!activeBoss || e.maxHp > activeBoss.maxHp) activeBoss = e;
+      }
+      return true;
+    });
+    if (activeBoss) {
+      const boss = activeBoss as EnemyEntity;
+      const bossRatio = Phaser.Math.Clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1);
+      const effectiveDef =
+        boss.bossArmorBuffUntilMs && this.elapsedMs < boss.bossArmorBuffUntilMs
+          ? Math.min(0.75, boss.defense + 0.15)
+          : boss.defense;
+      const bossName = (boss.archetype.displayName ?? 'CHEFE').toUpperCase();
+      this.bossBarBg.setVisible(true);
+      this.bossBarFill.setVisible(true);
+      this.bossBarFill.width = this.bossBarMaxW * bossRatio;
+      this.bossBarText
+        .setText(
+          `${bossName}  ${Math.ceil(boss.hp)}/${boss.maxHp}  •  DEF ${Math.round(effectiveDef * 100)}%`
+        )
+        .setVisible(true);
+    } else {
+      this.bossBarBg.setVisible(false);
+      this.bossBarFill.setVisible(false);
+      this.bossBarText.setVisible(false);
+    }
 
     const usedSlots = countActiveJutsus(this.skills);
     const maxSlots = getMaxJutsuSlots(this.stats.rank);
