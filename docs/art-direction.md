@@ -44,6 +44,8 @@ O `pack.json` usa URLs relativas `assets/…`, chaves `art_*` e grades sem espa�
 - **Projéteis**: `art_kunai` permanece estático. `art_shuriken` tem quatro frames 0–3 e `art_shuriken_spin` a 12 fps em loop; registrado para a futura integração, não disparado pelo jogo atual.
 - **Vila Shinobi**: 97 tiles em uma grade 12×9 (frames 0–96), 53 props separados. O frame 0 é o chão repetido; preserve a continuidade nas quatro bordas e preserve as máscaras dos tiles de transição. **HUD**: 23 imagens, incluindo três barras com preenchimento pintado na própria imagem.
 
+Inventário dos sprites de inimigos e chefes, matriz Idle/Walk/Attack/Hit/Death/Special, layout das folhas `_full` e fichas visuais de cada inimigo: veja [`art-enemies.md`](art-enemies.md).
+
 ## Pipeline
 
 1. Gere uma folha de referência do protagonista com `generate_image`, `quality="high"`. Passe-a em `input_image_paths` ao gerar as outras categorias. Use as grades do pack como referência de layout; deixe margens para separar cada pose. A arte vem da ilustração gerada, não de desenho procedural.
