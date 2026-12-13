@@ -10,6 +10,11 @@ import {
   spawnArtVfx,
 } from '../art';
 import {
+  CastController,
+  type CastCompletion,
+  type TemporalModifiers,
+} from '../casting';
+import {
   ANBU_SKILL_IDS,
   ELEMENT_BY_ID,
   ENEMY_ARCHETYPES,
@@ -177,6 +182,8 @@ export class GameScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private genjutsuRing!: Phaser.GameObjects.Arc;
   private genjutsuPulse!: Phaser.GameObjects.Arc;
+  private castGraphics!: Phaser.GameObjects.Graphics;
+  private castController = new CastController();
 
   private enemies!: Phaser.Physics.Arcade.Group;
   private projectiles!: Phaser.Physics.Arcade.Group;
@@ -221,21 +228,12 @@ export class GameScene extends Phaser.Scene {
   private elapsedMs = 0;
   private nextSpawnMs = 400;
   private nextBossSec = 60;
-  private nextKunaiMs = 0;
-  private nextTaijutsuMs = 1200;
   private nextGenjutsuTickMs = 0;
   private nextCloneFireMs = 1100;
-  private nextFireballMs = 1500;
-  private nextWaterWaveMs = 1600;
-  private nextEarthSpikesMs = 1700;
-  private nextLightningMs = 1800;
-  private nextWindBladeMs = 1300;
   private nextWaterRegenMs = 500;
   private nextEarthShieldMs = 0;
   private nextToadLeapMs = 1500;
   private nextSerpentTickMs = 700;
-  private nextAstralPulseMs = 2800;
-  private nextReaperSealMs = 4200;
   private nextFusionMs: Record<FusionSkillId, number> = Object.fromEntries(
     FUSION_SKILL_IDS.map((id) => [id, 1400])
   ) as Record<FusionSkillId, number>;
@@ -377,6 +375,7 @@ export class GameScene extends Phaser.Scene {
       .setStrokeStyle(1.5, 0xe879f9, 0.5)
       .setVisible(false)
       .setDepth(4);
+    this.castGraphics = this.add.graphics().setDepth(14);
 
     // Player (animated Gemini shinobi with procedural fallback)
     const playerKey = resolveTextureKey(this, 'art_shinobi', 'player_shinobi');
@@ -828,21 +827,12 @@ export class GameScene extends Phaser.Scene {
     this.elapsedMs = 0;
     this.nextSpawnMs = 400;
     this.nextBossSec = 60;
-    this.nextKunaiMs = 200;
-    this.nextTaijutsuMs = 1000;
     this.nextGenjutsuTickMs = 0;
     this.nextCloneFireMs = 1100;
-    this.nextFireballMs = 1200;
-    this.nextWaterWaveMs = 1300;
-    this.nextEarthSpikesMs = 1500;
-    this.nextLightningMs = 1400;
-    this.nextWindBladeMs = 1100;
     this.nextWaterRegenMs = 500;
     this.nextEarthShieldMs = 0;
     this.nextToadLeapMs = 1500;
     this.nextSerpentTickMs = 700;
-    this.nextAstralPulseMs = 2800;
-    this.nextReaperSealMs = 4200;
     for (const id of FUSION_SKILL_IDS) {
       this.nextFusionMs[id] = 1400;
     }
@@ -858,6 +848,8 @@ export class GameScene extends Phaser.Scene {
     this.bossSpawnCount = 0;
     this.playerSlowUntilMs = 0;
     this.isFiringUltimate = false;
+    this.castController.reset();
+    this.castGraphics.clear();
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
     this.dodgeEndAtMs = 0;
@@ -1191,6 +1183,7 @@ export class GameScene extends Phaser.Scene {
 
   private tryDodge(): void {
     if (this.elapsedMs < this.dodgeReadyAtMs) return;
+    this.castController.interrupt('dodge', this.elapsedMs);
     this.dodgeReadyAtMs = this.elapsedMs + this.stats.dodgeCooldownMs;
     this.dodgeEndAtMs = this.elapsedMs + PLAYER_BASE.dodgeDurationMs;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.dodgeEndAtMs + 140);
@@ -2007,20 +2000,86 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 1. Arma Base: Kunai Veloz (Nv. 1..10)
-    if (this.elapsedMs >= this.nextKunaiMs) {
-      const lvl = this.skills.kunai;
-      const cooldown = Math.round(Math.max(280, 880 - (lvl - 1) * 62) * cdMult);
-      this.nextKunaiMs = this.elapsedMs + cooldown;
-      this.fireKunai(lvl);
+    const castModifiers: TemporalModifiers = {
+      castTimeReduction: this.stats.castTimeReduction,
+    };
+
+    const completedCast = this.castController.update<{ lvl?: number; ult?: ReturnType<typeof getUltimateDefinition> }>(
+      this.elapsedMs
+    );
+    if (completedCast) {
+      this.executeCompletedCast(completedCast);
     }
 
-    // 2. Taijutsu: Chute Furacão (melee shockwave + knockback)
-    if (this.skills.taijutsu_kick > 0 && this.elapsedMs >= this.nextTaijutsuMs) {
-      const lvl = this.skills.taijutsu_kick;
-      const cooldown = Math.round(Math.max(850, 1950 - (lvl - 1) * 115) * cdMult);
-      this.nextTaijutsuMs = this.elapsedMs + cooldown;
-      this.triggerTaijutsuKick(lvl);
+    // Priority queue for casted skills: heavy/special jutsus first, basic kunai last
+    if (!this.castController.isCasting() && !this.castController.isInRecovery(this.elapsedMs)) {
+      if (this.skills.forbidden_reaper_seal > 0 && this.castController.canStartCast('forbidden_reaper_seal', this.elapsedMs)) {
+        const lvl = this.skills.forbidden_reaper_seal;
+        const cooldown = Math.round(Math.max(2100, 4500 - (lvl - 1) * 240) * cdMult);
+        this.castController.tryStartCast('forbidden_reaper_seal', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.eye_astral > 0 && this.castController.canStartCast('eye_astral', this.elapsedMs)) {
+        const lvl = this.skills.eye_astral;
+        const cooldown = Math.round(Math.max(1600, 3400 - (lvl - 1) * 190) * cdMult);
+        this.castController.tryStartCast('eye_astral', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.ninjutsu_fireball > 0 && this.castController.canStartCast('ninjutsu_fireball', this.elapsedMs)) {
+        const lvl = this.skills.ninjutsu_fireball;
+        const cooldown = Math.round(Math.max(1050, 2450 - (lvl - 1) * 150) * cdMult);
+        this.castController.tryStartCast('ninjutsu_fireball', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.ninjutsu_earth_spikes > 0 && this.castController.canStartCast('ninjutsu_earth_spikes', this.elapsedMs)) {
+        const lvl = this.skills.ninjutsu_earth_spikes;
+        const cooldown = Math.round(Math.max(1150, 2500 - (lvl - 1) * 145) * cdMult);
+        this.castController.tryStartCast('ninjutsu_earth_spikes', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.ninjutsu_water_wave > 0 && this.castController.canStartCast('ninjutsu_water_wave', this.elapsedMs)) {
+        const lvl = this.skills.ninjutsu_water_wave;
+        const cooldown = Math.round(Math.max(1000, 2250 - (lvl - 1) * 135) * cdMult);
+        this.castController.tryStartCast('ninjutsu_water_wave', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.ninjutsu_lightning > 0 && this.castController.canStartCast('ninjutsu_lightning', this.elapsedMs)) {
+        const lvl = this.skills.ninjutsu_lightning;
+        const cooldown = Math.round(Math.max(950, 2350 - (lvl - 1) * 145) * cdMult);
+        this.castController.tryStartCast('ninjutsu_lightning', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.ninjutsu_wind_blade > 0 && this.castController.canStartCast('ninjutsu_wind_blade', this.elapsedMs)) {
+        const lvl = this.skills.ninjutsu_wind_blade;
+        const cooldown = Math.round(Math.max(700, 1700 - (lvl - 1) * 110) * cdMult);
+        this.castController.tryStartCast('ninjutsu_wind_blade', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.skills.taijutsu_kick > 0 && this.castController.canStartCast('taijutsu_kick', this.elapsedMs)) {
+        const lvl = this.skills.taijutsu_kick;
+        const cooldown = Math.round(Math.max(850, 1950 - (lvl - 1) * 115) * cdMult);
+        this.castController.tryStartCast('taijutsu_kick', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      } else if (this.castController.canStartCast('kunai', this.elapsedMs)) {
+        const lvl = this.skills.kunai;
+        const cooldown = Math.round(Math.max(280, 880 - (lvl - 1) * 62) * cdMult);
+        this.castController.tryStartCast('kunai', this.elapsedMs, castModifiers, {
+          cooldownMsOverride: cooldown,
+          payload: { lvl },
+        });
+      }
     }
+
+    this.updateCastVisuals();
 
     // 3. Genjutsu: Domínio da Névoa (aura sem projétil)
     if (this.skills.genjutsu_aura > 0) {
@@ -2055,46 +2114,6 @@ export class GameScene extends Phaser.Scene {
       this.updateShadowClones(this.skills.ninjutsu_clone, cdMult);
     }
 
-    // 5. Ninjutsu (Fogo): Bola de Fogo
-    if (this.skills.ninjutsu_fireball > 0 && this.elapsedMs >= this.nextFireballMs) {
-      const lvl = this.skills.ninjutsu_fireball;
-      const cooldown = Math.round(Math.max(1050, 2450 - (lvl - 1) * 150) * cdMult);
-      this.nextFireballMs = this.elapsedMs + cooldown;
-      this.fireFireball(lvl);
-    }
-
-    // 6. Ninjutsu (Água): Onda Torrencial
-    if (this.skills.ninjutsu_water_wave > 0 && this.elapsedMs >= this.nextWaterWaveMs) {
-      const lvl = this.skills.ninjutsu_water_wave;
-      const cooldown = Math.round(Math.max(1000, 2250 - (lvl - 1) * 135) * cdMult);
-      this.nextWaterWaveMs = this.elapsedMs + cooldown;
-      this.fireWaterWave(lvl);
-    }
-
-    // 7. Ninjutsu (Terra): Estacas de Rocha
-    if (this.skills.ninjutsu_earth_spikes > 0 && this.elapsedMs >= this.nextEarthSpikesMs) {
-      const lvl = this.skills.ninjutsu_earth_spikes;
-      const cooldown = Math.round(Math.max(1150, 2500 - (lvl - 1) * 145) * cdMult);
-      this.nextEarthSpikesMs = this.elapsedMs + cooldown;
-      this.triggerEarthSpikes(lvl);
-    }
-
-    // 8. Ninjutsu (Raio): Raio em Cadeia
-    if (this.skills.ninjutsu_lightning > 0 && this.elapsedMs >= this.nextLightningMs) {
-      const lvl = this.skills.ninjutsu_lightning;
-      const cooldown = Math.round(Math.max(950, 2350 - (lvl - 1) * 145) * cdMult);
-      this.nextLightningMs = this.elapsedMs + cooldown;
-      this.triggerChainLightning(lvl);
-    }
-
-    // 9. Ninjutsu (Vento): Lâmina de Vento
-    if (this.skills.ninjutsu_wind_blade > 0 && this.elapsedMs >= this.nextWindBladeMs) {
-      const lvl = this.skills.ninjutsu_wind_blade;
-      const cooldown = Math.round(Math.max(700, 1700 - (lvl - 1) * 110) * cdMult);
-      this.nextWindBladeMs = this.elapsedMs + cooldown;
-      this.fireWindBlade(lvl);
-    }
-
     // 10. Invocação: Pacto do Sapo (Nv.10 = Modo Sábio dos Sapos)
     if (this.skills.summon_toad > 0) {
       this.updateSummonToad(this.skills.summon_toad, cdMult);
@@ -2105,28 +2124,74 @@ export class GameScene extends Phaser.Scene {
       this.updateSummonSerpent(this.skills.summon_serpent, cdMult);
     }
 
-    // 12. Poder Ocular: Olho Astral (pulso gravitacional periódico)
-    if (this.skills.eye_astral > 0 && this.elapsedMs >= this.nextAstralPulseMs) {
-      const lvl = this.skills.eye_astral;
-      const cooldown = Math.round(Math.max(1600, 3400 - (lvl - 1) * 190) * cdMult);
-      this.nextAstralPulseMs = this.elapsedMs + cooldown;
-      this.triggerAstralPulse(lvl);
-    }
-
-    // 13. Jutsu Proibido: Selo do Ceifador (execução periódica)
-    if (this.skills.forbidden_reaper_seal > 0 && this.elapsedMs >= this.nextReaperSealMs) {
-      const lvl = this.skills.forbidden_reaper_seal;
-      const cooldown = Math.round(Math.max(2100, 4500 - (lvl - 1) * 240) * cdMult);
-      this.nextReaperSealMs = this.elapsedMs + cooldown;
-      this.triggerReaperSeal(lvl);
-    }
-
     // 14. Fusões Duplas (Jounin), Técnicas Anbu (Nv.45) e Fusões Triplas (Kage)
     this.updateDualFusions(cdMult);
     this.updateAnbuSkills(cdMult);
     this.updateTripleFusions(cdMult);
     this.updateGroundZones();
     this.updatePendingMagnetBlasts();
+  }
+
+  private executeCompletedCast(
+    completed: CastCompletion<{ lvl?: number; ult?: ReturnType<typeof getUltimateDefinition> }>
+  ): void {
+    const lvl = completed.payload?.lvl ?? 1;
+    switch (completed.abilityId) {
+      case 'kunai':
+        this.fireKunai(lvl);
+        break;
+      case 'taijutsu_kick':
+        this.triggerTaijutsuKick(lvl);
+        break;
+      case 'ninjutsu_fireball':
+        this.fireFireball(lvl);
+        break;
+      case 'ninjutsu_water_wave':
+        this.fireWaterWave(lvl);
+        break;
+      case 'ninjutsu_earth_spikes':
+        this.triggerEarthSpikes(lvl);
+        break;
+      case 'ninjutsu_lightning':
+        this.triggerChainLightning(lvl);
+        break;
+      case 'ninjutsu_wind_blade':
+        this.fireWindBlade(lvl);
+        break;
+      case 'eye_astral':
+        this.triggerAstralPulse(lvl);
+        break;
+      case 'forbidden_reaper_seal':
+        this.triggerReaperSeal(lvl);
+        break;
+      case 'ultimate': {
+        const ult = completed.payload?.ult ?? getUltimateDefinition(this.skills, this.stats);
+        this.executeUltimate(ult);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private updateCastVisuals(): void {
+    this.castGraphics.clear();
+    const cast = this.castController.getCastProgress(this.elapsedMs);
+    if (!cast) return;
+
+    const cx = this.player.x;
+    const cy = this.player.y - 4;
+    const radius = cast.category === 'ultimate' ? 32 : 24;
+    const startAngle = -Math.PI / 2;
+    const endAngle = startAngle + Math.PI * 2 * cast.progress;
+
+    this.castGraphics.lineStyle(3.5, 0x0f172a, 0.55);
+    this.castGraphics.strokeCircle(cx, cy, radius);
+
+    this.castGraphics.lineStyle(cast.category === 'ultimate' ? 4.5 : 3.5, cast.accentColor, 0.92);
+    this.castGraphics.beginPath();
+    this.castGraphics.arc(cx, cy, radius, startAngle, endAngle, false);
+    this.castGraphics.strokePath();
   }
 
   private hitEnemiesInRadius(
@@ -3123,11 +3188,22 @@ export class GameScene extends Phaser.Scene {
     if (this.stats.ultimateCharge < ULTIMATE_MAX_CHARGE) return;
 
     const ult = getUltimateDefinition(this.skills, this.stats);
+    const started = this.castController.tryStartCast(
+      'ultimate',
+      this.elapsedMs,
+      { castTimeReduction: this.stats.castTimeReduction },
+      { allowOverride: true, payload: { ult } }
+    );
+    if (!started) return;
+
     this.stats.ultimateCharge = 0;
     this.stats.ultimateDamageBuffer = 0;
     this.isFiringUltimate = true;
-    this.invulnUntilMs = Math.max(this.invulnUntilMs, this.elapsedMs + 1000);
+    this.invulnUntilMs = Math.max(this.invulnUntilMs, this.elapsedMs + 1400);
+    this.showBanner(`CONJURANDO ULTIMATE: ${ult.name.toUpperCase()}...`, ult.hex);
+  }
 
+  private executeUltimate(ult: ReturnType<typeof getUltimateDefinition>): void {
     this.showBanner(`ULTIMATE: ${ult.name.toUpperCase()}!`, ult.hex);
     this.cameras.main.flash(260, (ult.color >> 16) & 0xff, (ult.color >> 8) & 0xff, ult.color & 0xff);
     this.cameras.main.shake(320, 0.012);
@@ -4119,6 +4195,29 @@ export class GameScene extends Phaser.Scene {
 
     if (incoming > 0) {
       this.runConditions.noDamageStreakSec = 0;
+      const interruptRes = this.castController.interrupt(
+        slowMs > 0 ? 'control' : 'damage',
+        this.elapsedMs
+      );
+      if (interruptRes.interrupted) {
+        const txt = this.add
+          .text(this.player.x, this.player.y - 36, 'CONJURAÇÃO INTERROMPIDA', {
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: '#fbbf24',
+            stroke: '#000000',
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(24);
+        this.tweens.add({
+          targets: txt,
+          y: txt.y - 18,
+          alpha: 0,
+          duration: 480,
+          onComplete: () => txt.destroy(),
+        });
+      }
     }
 
     this.stats.hp = Math.max(0, this.stats.hp - incoming);
@@ -4384,6 +4483,9 @@ export class GameScene extends Phaser.Scene {
     if (this.skills.taijutsu_kick > 0) activeLines.push(`Taijutsu Nv.${this.skills.taijutsu_kick}`);
     if (this.skills.genjutsu_aura > 0) activeLines.push(`Genjutsu Nv.${this.skills.genjutsu_aura}`);
     if (this.skills.ninjutsu_clone > 0) activeLines.push(`Clone Nv.${this.skills.ninjutsu_clone}`);
+    if (this.skills.passive_quick_seals > 0) {
+      activeLines.push(`Selos -${Math.round(this.stats.castTimeReduction * 100)}%`);
+    }
     if (this.skills.ninjutsu_fireball > 0) activeLines.push(`Fogo Nv.${this.skills.ninjutsu_fireball}`);
     if (this.skills.ninjutsu_water_wave > 0) activeLines.push(`Água Nv.${this.skills.ninjutsu_water_wave}`);
     if (this.skills.ninjutsu_earth_spikes > 0) activeLines.push(`Terra Nv.${this.skills.ninjutsu_earth_spikes}`);

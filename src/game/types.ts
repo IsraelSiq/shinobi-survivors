@@ -72,6 +72,7 @@ export type SkillId =
   | 'passive_vitality'
   | 'passive_shadow_step'
   | 'passive_magnet'
+  | 'passive_quick_seals'
   | 'special_substitution'
   | 'summon_toad'
   | 'summon_serpent'
@@ -134,6 +135,7 @@ export interface PlayerStats {
   dodgeCooldownMs: number;
   critChance: number;
   damageMultiplier: number;
+  castTimeReduction: number;
   level: number;
   rank: ShinobiRankId;
   elements: ElementId[];

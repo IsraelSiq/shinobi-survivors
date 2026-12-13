@@ -795,6 +795,15 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     describe: () => '+25% raio de coleta de orbes de chakra (XP).',
   },
   {
+    id: 'passive_quick_seals',
+    name: 'Selos Rápidos',
+    school: 'passiva',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    describe: (lvl) =>
+      `-${lvl * 5}% tempo de conjuração de ataques e jutsus (respeita limite mínimo; não altera cooldown).`,
+  },
+  {
     id: 'special_substitution',
     name: 'Tronco Explosivo',
     school: 'ninjutsu',

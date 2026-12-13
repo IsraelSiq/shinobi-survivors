@@ -1,3 +1,4 @@
+import { computeCastTimeReduction } from './casting';
 import {
   ELEMENT_BY_ID,
   ELEMENT_DEFINITIONS,
@@ -63,6 +64,7 @@ export function createInitialSkillLevels(): SkillLevels {
     passive_vitality: 0,
     passive_shadow_step: 0,
     passive_magnet: 0,
+    passive_quick_seals: 0,
     special_substitution: 0,
     summon_toad: 0,
     summon_serpent: 0,
@@ -85,6 +87,7 @@ export function createInitialPlayerStats(): PlayerStats {
     dodgeCooldownMs: PLAYER_BASE.dodgeCooldownMs,
     critChance: 0,
     damageMultiplier: 1,
+    castTimeReduction: 0,
     level: 1,
     rank: 'aprendiz',
     elements: [],
@@ -211,6 +214,7 @@ export function recalculateDerivedStats(skills: SkillLevels, stats: PlayerStats)
   stats.damageMultiplier = Number(
     (1 + mistDmgBonus + gatesDmgBonus + toadSageDmgBonus).toFixed(2)
   );
+  stats.castTimeReduction = computeCastTimeReduction(skills);
 
   if (stats.elements.includes('terra')) {
     if (stats.maxShield === 0) {
