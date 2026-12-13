@@ -854,7 +854,7 @@ export class GameScene extends Phaser.Scene {
       proj.explosionRadius = 0;
       proj.knockback = 0;
       proj.slowMs = 0;
-      proj.expiresAt = this.elapsedMs + 1250;
+      proj.expiresAt = this.elapsedMs + Math.round(1250 * this.getRangeMult());
       proj.hitIds = new Set();
       proj.setVelocity(Math.cos(angle) * 540, Math.sin(angle) * 540);
     }
@@ -965,7 +965,7 @@ export class GameScene extends Phaser.Scene {
     proj.explosionRadius = 78 + (lvl - 1) * 12;
     proj.knockback = 0;
     proj.slowMs = 0;
-    proj.expiresAt = this.elapsedMs + 1900;
+    proj.expiresAt = this.elapsedMs + Math.round(1900 * this.getRangeMult());
     proj.hitIds = new Set();
     proj.setVelocity(Math.cos(angle) * 390, Math.sin(angle) * 390);
   }
@@ -996,7 +996,7 @@ export class GameScene extends Phaser.Scene {
       proj.explosionRadius = 0;
       proj.knockback = 180 + lvl * 18;
       proj.slowMs = 1500;
-      proj.expiresAt = this.elapsedMs + 1650;
+      proj.expiresAt = this.elapsedMs + Math.round(1650 * this.getRangeMult());
       proj.hitIds = new Set();
       proj.setVelocity(Math.cos(angle) * 360, Math.sin(angle) * 360);
     }
@@ -1077,14 +1077,15 @@ export class GameScene extends Phaser.Scene {
       proj.explosionRadius = 0;
       proj.knockback = 0;
       proj.slowMs = 0;
-      proj.expiresAt = this.elapsedMs + 1500;
+      proj.expiresAt = this.elapsedMs + Math.round(1500 * this.getRangeMult());
       proj.hitIds = new Set();
       proj.setVelocity(Math.cos(angle) * 660, Math.sin(angle) * 660);
     }
   }
 
   private triggerChainLightning(lvl: number): void {
-    const first = this.findNearestEnemy(520);
+    const rangeMult = this.getRangeMult();
+    const first = this.findNearestEnemy(Math.round(520 * rangeMult));
     if (!first) return;
 
     const jumps = 2 + lvl;
@@ -1100,7 +1101,7 @@ export class GameScene extends Phaser.Scene {
 
       // Find next unvisited enemy near current
       let nextTarget: EnemyEntity | null = null;
-      let bestDist = 230;
+      let bestDist = Math.round(230 * rangeMult);
       const cx = current.x;
       const cy = current.y;
       this.enemies.children.each((obj) => {
