@@ -22,14 +22,14 @@ Guia curto para manter todo asset 2D consistente em **escala, paleta, estilo e f
 | :--- | :---: | :---: | :--- |
 | Unidade de arte | 1 px | **2 px** | todo PNG é exportado em 2x com *nearest neighbor* |
 | Tile de mapa | 16×16 | 32×32 | chão, paredes, decoração |
-| Jogador / inimigo comum | 24×24 | **48×48** | corpo ≈ 14×19 arte (28×38 jogo), raio de colisão 14–16 |
+| Jogador / inimigo comum | 24×24 | **48×48** | corpo ≈ 14×20 arte (28×40 jogo), raio de colisão 14–16 |
 | Inimigo pesado / mini-chefe | 32×32 | **64×64** | raio de colisão ~20 |
 | Chefe | 48×48 | 96×96 | raio de colisão ~30 |
 | Projétil (kunai) | 16×8 | 32×16 | aponta para a **direita** (0 rad) |
 | Ícone (elemento/jutsu) | 24×24 | 48×48 | medalhão com aro dourado |
 | Card / pergaminho | 64×88 | 128×176 | soquete central para ícone 48×48 |
 
-- **Pés no mesmo ponto**: personagens 24×24 têm os pés em y = 21 (arte); use `setOrigin(0.5, 0.8)` para alinhar com a física.
+- **Pés no mesmo ponto**: personagens 24×24 têm os pés em y = 21 (arte); use `setOrigin(0.5, 0.9)` para alinhar com a física.
 - Nunca escale assets por fator fracionado no jogo; use 1x (já exportado em 2x) ou múltiplos inteiros. Quando o jogo ligar o modo pixel, usar `pixelArt: true` (ou `roundPixels: true`) no `GameConfig`.
 - **Chão do mapa em tom médio** (ex.: `#3a423a`): o contorno Ink e as cores-assinatura precisam de contraste. O chão atual (`#131922`) é escuro demais para sprites com contorno; tilesets futuros devem ficar na faixa média de valor.
 
@@ -75,7 +75,7 @@ Regras: VFX e ícones de cada elemento usam **só a rampa do elemento** + Ink + 
 this.load.pack('art', 'assets/pack.json');
 // create()
 this.anims.fromJSON(this.cache.json.get('art_anims'));
-const player = this.add.sprite(x, y, 'art_shinobi').setOrigin(0.5, 0.8);
+const player = this.add.sprite(x, y, 'art_shinobi').setOrigin(0.5, 0.9);
 player.play('shinobi_walk_side');
 player.setFlipX(velocityX < 0);
 const icon = this.add.image(x, y, 'art_elements', 0); // Fogo
