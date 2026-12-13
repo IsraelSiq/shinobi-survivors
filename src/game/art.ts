@@ -56,6 +56,7 @@ export const SKILL_ICON_FRAME: Record<SkillId, number> = {
   passive_vitality: 13,
   passive_shadow_step: 9,
   passive_magnet: 14,
+  passive_quick_seals: 6,
   special_substitution: 6,
   summon_toad: 10,
   summon_serpent: 12,
