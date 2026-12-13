@@ -5,7 +5,6 @@ import {
   PLAYER_BASE,
   RANK_BY_ID,
   WORLD_SIZE,
-  getDualFusionName,
 } from '../config';
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
@@ -1427,15 +1426,7 @@ export class GameScene extends Phaser.Scene {
     this.currentElementOptions = [];
     this.clearOverlay();
 
-    if (this.stats.elements.length === 2) {
-      const fusion = getDualFusionName(this.stats.elements[0], this.stats.elements[1]);
-      if (fusion) {
-        this.showBanner(`FUSÃO DUPLA DESBLOQUEADA: ${fusion.toUpperCase()}!`, '#facc15');
-      }
-    } else {
-      this.showBanner(`ELEMENTO ${el.name.toUpperCase()} — ${el.passiveName.toUpperCase()}!`, el.hex);
-    }
-
+    this.showBanner(`ELEMENTO ${el.name.toUpperCase()} — ${el.passiveName.toUpperCase()}!`, el.hex);
     this.openNextProgressionModal();
   }
 
