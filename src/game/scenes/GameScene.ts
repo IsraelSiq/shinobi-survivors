@@ -103,6 +103,8 @@ interface GroundZone {
   damage: number;
   color: number;
   slowMs: number;
+  stunMs?: number;
+  fromUltimate?: boolean;
   expiresAtMs: number;
   nextTickMs: number;
   followPlayer?: boolean;
@@ -1495,7 +1497,10 @@ export class GameScene extends Phaser.Scene {
             if (zone.slowMs > 0) {
               enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + zone.slowMs);
             }
-            this.damageEnemy(enemy, zone.damage, zone.color, false);
+            if (zone.stunMs && zone.stunMs > 0 && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+              enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + zone.stunMs);
+            }
+            this.damageEnemy(enemy, zone.damage, zone.color, false, !zone.fromUltimate, !zone.fromUltimate);
           }
           return true;
         });
@@ -1638,6 +1643,21 @@ export class GameScene extends Phaser.Scene {
             enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + (isFinal ? 1600 : 1000));
           }
         });
+        if (isFinal) {
+          this.addGroundZone(
+            {
+              x: tx,
+              y: ty,
+              radius,
+              damage: Math.round(dmg * 0.35),
+              color: 0x15803d,
+              slowMs: 800,
+              stunMs: 900,
+              expiresAtMs: this.elapsedMs + 3000,
+            },
+            0x86efac
+          );
+        }
         break;
       }
       case 'fusion_ice': {
