@@ -1926,6 +1926,21 @@ export class GameScene extends Phaser.Scene {
       if (ult.element === 'agua') {
         this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + Math.round(this.stats.maxHp * 0.2));
         if (this.stats.maxShield > 0) this.stats.shield = this.stats.maxShield;
+      } else if (ult.element === 'fogo') {
+        this.addGroundZone(
+          {
+            x: this.player.x,
+            y: this.player.y,
+            radius: 260,
+            damage: Math.round(baseDmg * 0.25),
+            color: 0xf97316,
+            slowMs: 0,
+            fromUltimate: true,
+            expiresAtMs: this.elapsedMs + 3000,
+            followPlayer: true,
+          },
+          0xfef08a
+        );
       }
     }
 
