@@ -182,6 +182,7 @@ export class GameScene extends Phaser.Scene {
   private eventHudText!: Phaser.GameObjects.Text;
   private eventArrow!: Phaser.GameObjects.Triangle;
   private debugHudText!: Phaser.GameObjects.Text;
+  private activeBanners: Phaser.GameObjects.Text[] = [];
 
   private invulnUntilMs = 0;
   private dodgeReadyAtMs = 0;
@@ -634,6 +635,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.armedLogs = [];
     this.activeToadLeap = null;
+    for (const b of this.activeBanners) {
+      if (b.active) b.destroy();
+    }
+    this.activeBanners = [];
   }
 
   update(_time: number, delta: number): void {
@@ -1087,8 +1092,18 @@ export class GameScene extends Phaser.Scene {
     } else {
       const angle = Phaser.Math.Angle.Between(cam.width / 2, cam.height / 2, screenX, screenY);
       const pad = 28;
-      const ax = Phaser.Math.Clamp(screenX, pad, cam.width - pad);
-      const ay = Phaser.Math.Clamp(screenY, pad + 30, cam.height - pad);
+      let ax = Phaser.Math.Clamp(screenX, pad, cam.width - pad);
+      let ay = Phaser.Math.Clamp(screenY, pad + 30, cam.height - pad);
+      // Keep arrow clear of the bottom-right Dodge button
+      const dodgeClearX = this.dodgeBtnBg.x - 58;
+      const dodgeClearY = this.dodgeBtnBg.y - 58;
+      if (ax > dodgeClearX && ay > dodgeClearY) {
+        if (ax - dodgeClearX < ay - dodgeClearY) {
+          ax = dodgeClearX;
+        } else {
+          ay = dodgeClearY;
+        }
+      }
       this.eventArrow
         .setPosition(ax, ay)
         .setRotation(angle)
@@ -2225,9 +2240,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showBanner(text: string, color: string): void {
+    this.activeBanners = this.activeBanners.filter((b) => b.active);
+    if (this.activeBanners.length >= 3) {
+      const oldest = this.activeBanners.shift();
+      if (oldest && oldest.active) {
+        this.tweens.killTweensOf(oldest);
+        oldest.destroy();
+      }
+    }
+
+    const baseY = 92;
+    const lineGap = 28;
+    this.activeBanners.forEach((b, idx) => {
+      b.setY(baseY + idx * lineGap);
+    });
+
+    const startY = baseY + this.activeBanners.length * lineGap;
     const banner = this.add
-      .text(this.scale.width / 2, 74, text, {
-        fontSize: '20px',
+      .text(this.scale.width / 2, startY, text, {
+        fontSize: '18px',
         fontStyle: 'bold',
         color,
         stroke: '#000000',
@@ -2236,13 +2267,18 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(150);
+    this.activeBanners.push(banner);
+
     this.tweens.add({
       targets: banner,
-      y: 54,
+      y: startY - 14,
       alpha: 0,
       delay: 1400,
       duration: 500,
-      onComplete: () => banner.destroy(),
+      onComplete: () => {
+        this.activeBanners = this.activeBanners.filter((b) => b !== banner);
+        banner.destroy();
+      },
     });
   }
 
