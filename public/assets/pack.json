@@ -84,6 +84,33 @@
         }
       },
       {
+        "type": "spritesheet",
+        "key": "art_vfx_jutsus",
+        "url": "assets/vfx/jutsus.png",
+        "frameConfig": {
+          "frameWidth": 64,
+          "frameHeight": 64
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_icons_jutsus",
+        "url": "assets/icons/jutsus.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
+        "type": "spritesheet",
+        "key": "art_summons",
+        "url": "assets/sprites/summons.png",
+        "frameConfig": {
+          "frameWidth": 48,
+          "frameHeight": 48
+        }
+      },
+      {
         "type": "json",
         "key": "art_anims",
         "url": "assets/anims.json"

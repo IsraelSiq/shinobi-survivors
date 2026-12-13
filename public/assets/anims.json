@@ -335,6 +335,462 @@
           "frame": 11
         }
       ]
+    },
+    {
+      "key": "art_vfx_fireball",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 0
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 1
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 2
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_fire_explosion",
+      "type": "frame",
+      "frameRate": 14,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 4
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 5
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 6
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 7
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_water_wave",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 8
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 9
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 10
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 11
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_earth_spikes",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 12
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 13
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 14
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 15
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_lightning_bolt",
+      "type": "frame",
+      "frameRate": 16,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 16
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 17
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 18
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 19
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_lightning_arc",
+      "type": "frame",
+      "frameRate": 16,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 20
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 21
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 22
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 23
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_wind_blade",
+      "type": "frame",
+      "frameRate": 14,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 24
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 25
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 26
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 27
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_wind_vortex",
+      "type": "frame",
+      "frameRate": 12,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 28
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 29
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 30
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 31
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_taijutsu_slash",
+      "type": "frame",
+      "frameRate": 16,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 32
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 33
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 34
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 35
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_taijutsu_hit",
+      "type": "frame",
+      "frameRate": 16,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 36
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 37
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 38
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 39
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_genjutsu_ripple",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 40
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 41
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 42
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 43
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_summon_smoke",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 44
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 45
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 46
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 47
+        }
+      ]
+    },
+    {
+      "key": "art_vfx_summon_seal",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 48
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 49
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 50
+        },
+        {
+          "key": "art_vfx_jutsus",
+          "frame": 51
+        }
+      ]
+    },
+    {
+      "key": "art_summon_mist_toad_idle",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 0
+        },
+        {
+          "key": "art_summons",
+          "frame": 1
+        },
+        {
+          "key": "art_summons",
+          "frame": 2
+        },
+        {
+          "key": "art_summons",
+          "frame": 3
+        }
+      ]
+    },
+    {
+      "key": "art_summon_mist_toad_action",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 4
+        },
+        {
+          "key": "art_summons",
+          "frame": 5
+        },
+        {
+          "key": "art_summons",
+          "frame": 6
+        },
+        {
+          "key": "art_summons",
+          "frame": 7
+        }
+      ]
+    },
+    {
+      "key": "art_summon_shadow_crow_idle",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 8
+        },
+        {
+          "key": "art_summons",
+          "frame": 9
+        },
+        {
+          "key": "art_summons",
+          "frame": 10
+        },
+        {
+          "key": "art_summons",
+          "frame": 11
+        }
+      ]
+    },
+    {
+      "key": "art_summon_shadow_crow_action",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 12
+        },
+        {
+          "key": "art_summons",
+          "frame": 13
+        },
+        {
+          "key": "art_summons",
+          "frame": 14
+        },
+        {
+          "key": "art_summons",
+          "frame": 15
+        }
+      ]
+    },
+    {
+      "key": "art_summon_iron_wolf_idle",
+      "type": "frame",
+      "frameRate": 5,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 16
+        },
+        {
+          "key": "art_summons",
+          "frame": 17
+        },
+        {
+          "key": "art_summons",
+          "frame": 18
+        },
+        {
+          "key": "art_summons",
+          "frame": 19
+        }
+      ]
+    },
+    {
+      "key": "art_summon_iron_wolf_action",
+      "type": "frame",
+      "frameRate": 8,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "art_summons",
+          "frame": 20
+        },
+        {
+          "key": "art_summons",
+          "frame": 21
+        },
+        {
+          "key": "art_summons",
+          "frame": 22
+        },
+        {
+          "key": "art_summons",
+          "frame": 23
+        }
+      ]
     }
   ]
 }
