@@ -6,6 +6,7 @@ import type {
   ShinobiRankId,
   SkillId,
   SkillSchool,
+  SpecialCardCategory,
 } from './types';
 
 export const WORLD_SIZE = 3200;
@@ -158,6 +159,9 @@ export const SCHOOL_META: Record<
   genjutsu: { label: 'Genjutsu', color: 0xa855f7, hex: '#a855f7' },
   ninjutsu: { label: 'Ninjutsu', color: 0xf97316, hex: '#f97316' },
   passiva: { label: 'Passiva', color: 0x38bdf8, hex: '#38bdf8' },
+  ocular: { label: 'Poder Ocular', color: 0xe11d48, hex: '#e11d48' },
+  invocacao: { label: 'Invocação', color: 0x10b981, hex: '#10b981' },
+  proibido: { label: 'Proibido', color: 0xf59e0b, hex: '#f59e0b' },
 };
 
 export interface SkillDefinition {
@@ -167,6 +171,7 @@ export interface SkillDefinition {
   maxLevel: number;
   consumesJutsuSlot: boolean;
   requiredElement?: ElementId;
+  specialCategory?: SpecialCardCategory;
   describe: (nextLevel: number) => string;
 }
 
@@ -303,6 +308,102 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     consumesJutsuSlot: false,
     describe: () => '+25% raio de coleta de orbes de chakra (XP).',
   },
+  {
+    id: 'special_substitution',
+    name: 'Tronco Explosivo',
+    school: 'ninjutsu',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'especial',
+    describe: (lvl) =>
+      lvl === 1
+        ? 'Ao esquivar, deixa um tronco com selo explosivo que detona inimigos próximos.'
+        : `Nível ${lvl}: explosão maior e +dano do selo explosivo na esquiva.`,
+  },
+  {
+    id: 'summon_toad',
+    name: 'Pacto do Sapo',
+    school: 'invocacao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'invocacao',
+    describe: (lvl) => {
+      if (lvl === 1) return 'Invoca um Sapo aliado que salta sobre hordas causando impacto em área.';
+      if (lvl === 10) return 'MODO SÁBIO DOS SAPOS: Energia Natural máxima (+35% dano e saltos gigantes)!';
+      return `Nível ${lvl}: sapo mais forte, saltos mais rápidos e maior impacto (Nv.10 = Modo Sábio).`;
+    },
+  },
+  {
+    id: 'summon_serpent',
+    name: 'Pacto da Serpente',
+    school: 'invocacao',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'invocacao',
+    describe: (lvl) => {
+      if (lvl === 1) return 'Invoca uma Serpente que orbita e aplica veneno contínuo em inimigos.';
+      if (lvl === 10) return 'MODO SÁBIO DAS SERPENTES: veneno letal e esquiva ultrarrápida!';
+      return `Nível ${lvl}: veneno mais intenso e alcance maior (Nv.10 = Modo Sábio).`;
+    },
+  },
+  {
+    id: 'eye_crimson',
+    name: 'Olho Carmesim',
+    school: 'ocular',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'ocular',
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Passiva Ocular] +10% chance de crítico (2× dano) e contra-ataque ao esquivar.'
+        : `[Passiva Ocular] Nível ${lvl}: +5% crítico cumulativo e contra-ataque mais letal.`,
+  },
+  {
+    id: 'eye_mist',
+    name: 'Olho da Névoa',
+    school: 'ocular',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'ocular',
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Passiva Ocular] Visão 360°: +20% alcance de coleta, +15% dano geral e aura ampliada.'
+        : `[Passiva Ocular] Nível ${lvl}: +8% dano geral e visão tática expandida.`,
+  },
+  {
+    id: 'eye_astral',
+    name: 'Olho Astral',
+    school: 'ocular',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'ocular',
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Passiva Ocular] Pulso gravitacional periódico puxa e esmaga inimigos próximos.'
+        : `[Passiva Ocular] Nível ${lvl}: pulso gravitacional mais forte, rápido e amplo.`,
+  },
+  {
+    id: 'forbidden_eight_gates',
+    name: 'Portões Internos',
+    school: 'proibido',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'proibido',
+    describe: (lvl) =>
+      `[Proibido] Nível ${lvl}: +18% dano e +6% velocidade; custa 15% do HP atual ao abrir o portão.`,
+  },
+  {
+    id: 'forbidden_reaper_seal',
+    name: 'Selo do Ceifador',
+    school: 'proibido',
+    maxLevel: MAX_CARD_LEVEL,
+    consumesJutsuSlot: false,
+    specialCategory: 'proibido',
+    describe: (lvl) =>
+      lvl === 1
+        ? '[Proibido] Onda sombria periódica executa inimigos com pouca vida (-10 HP máx.).'
+        : `[Proibido] Nível ${lvl}: onda mais rápida e limiar de execução maior (-5 HP máx.).`,
+  },
 ];
 
 export const ENEMY_ARCHETYPES: Record<EnemyArchetype['id'], EnemyArchetype> = {
@@ -341,6 +442,16 @@ export const ENEMY_ARCHETYPES: Record<EnemyArchetype['id'], EnemyArchetype> = {
     damage: 28,
     xpValue: 140,
     radius: 30,
+    isBoss: true,
+  },
+  rogue_cloak: {
+    id: 'rogue_cloak',
+    textureKey: 'evt_rogue',
+    hp: 280,
+    speed: 126,
+    damage: 22,
+    xpValue: 95,
+    radius: 22,
     isBoss: true,
   },
 };

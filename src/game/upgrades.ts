@@ -31,6 +31,14 @@ export function createInitialSkillLevels(): SkillLevels {
     passive_vitality: 0,
     passive_shadow_step: 0,
     passive_magnet: 0,
+    special_substitution: 0,
+    summon_toad: 0,
+    summon_serpent: 0,
+    eye_crimson: 0,
+    eye_mist: 0,
+    eye_astral: 0,
+    forbidden_eight_gates: 0,
+    forbidden_reaper_seal: 0,
   };
 }
 
@@ -43,6 +51,8 @@ export function createInitialPlayerStats(): PlayerStats {
     moveSpeed: PLAYER_BASE.moveSpeed,
     pickupRadius: PLAYER_BASE.pickupRadius,
     dodgeCooldownMs: PLAYER_BASE.dodgeCooldownMs,
+    critChance: 0,
+    damageMultiplier: 1,
     level: 1,
     rank: 'aprendiz',
     elements: [],
@@ -109,20 +119,39 @@ export function addXp(stats: PlayerStats, amount: number): number {
 
 export function recalculateDerivedStats(skills: SkillLevels, stats: PlayerStats): void {
   const windBonus = stats.elements.includes('vento') ? 0.12 : 0;
+  const gatesSpeedBonus = skills.forbidden_eight_gates * 0.06;
+  const serpentSageSpeed = skills.summon_serpent >= 10 ? 0.1 : 0;
   const waterDodgeMult = stats.elements.includes('agua') ? 0.85 : 1;
+  const serpentSageDodgeMult = skills.summon_serpent >= 10 ? 0.8 : 1;
 
   stats.moveSpeed = Math.round(
-    PLAYER_BASE.moveSpeed * (1 + skills.passive_shadow_step * 0.1 + windBonus)
+    PLAYER_BASE.moveSpeed *
+      (1 + skills.passive_shadow_step * 0.1 + windBonus + gatesSpeedBonus + serpentSageSpeed)
   );
   stats.dodgeCooldownMs = Math.max(
-    900,
+    750,
     Math.round(
       PLAYER_BASE.dodgeCooldownMs *
         Math.pow(0.9, skills.passive_shadow_step) *
-        waterDodgeMult
+        waterDodgeMult *
+        serpentSageDodgeMult
     )
   );
-  stats.pickupRadius = Math.round(PLAYER_BASE.pickupRadius * (1 + skills.passive_magnet * 0.25));
+
+  const mistPickupBonus = skills.eye_mist > 0 ? 0.2 + (skills.eye_mist - 1) * 0.04 : 0;
+  stats.pickupRadius = Math.round(
+    PLAYER_BASE.pickupRadius * (1 + skills.passive_magnet * 0.25 + mistPickupBonus)
+  );
+
+  stats.critChance =
+    skills.eye_crimson > 0 ? Math.min(0.6, 0.1 + (skills.eye_crimson - 1) * 0.05) : 0;
+
+  const mistDmgBonus = skills.eye_mist > 0 ? 0.15 + (skills.eye_mist - 1) * 0.08 : 0;
+  const gatesDmgBonus = skills.forbidden_eight_gates * 0.18;
+  const toadSageDmgBonus = skills.summon_toad >= 10 ? 0.35 : 0;
+  stats.damageMultiplier = Number(
+    (1 + mistDmgBonus + gatesDmgBonus + toadSageDmgBonus).toFixed(2)
+  );
 
   if (stats.elements.includes('terra')) {
     if (stats.maxShield === 0) {
@@ -159,6 +188,8 @@ export function rollUpgradeOptions(
   const available = SKILL_DEFINITIONS.filter((def) => {
     const current = skills[def.id];
     if (current >= def.maxLevel) return false;
+    // Special cards can only be unlocked (Lv.0 -> Lv.1) via Sealed Scrolls from Dynamic Events
+    if (def.specialCategory && current === 0) return false;
     if (def.requiredElement && !stats.elements.includes(def.requiredElement)) return false;
     if (def.consumesJutsuSlot && current === 0 && slotsFull) return false;
     return true;
@@ -183,6 +214,7 @@ export function rollUpgradeOptions(
       nextLevel,
       description: def.describe(nextLevel),
       element: def.requiredElement,
+      specialCategory: def.specialCategory,
     });
   }
 
@@ -206,6 +238,13 @@ export function applyUpgrade(
   if (id === 'passive_vitality') {
     stats.maxHp += 25;
     stats.hp = Math.min(stats.maxHp, stats.hp + 30);
+  } else if (id === 'forbidden_eight_gates') {
+    const cost = Math.floor(stats.hp * 0.15);
+    stats.hp = Math.max(1, stats.hp - cost);
+  } else if (id === 'forbidden_reaper_seal') {
+    const hpPenalty = skills[id] === 1 ? 10 : 5;
+    stats.maxHp = Math.max(40, stats.maxHp - hpPenalty);
+    stats.hp = Math.min(stats.hp, stats.maxHp);
   }
   recalculateDerivedStats(skills, stats);
 }

@@ -6,12 +6,21 @@ import {
   RANK_BY_ID,
   WORLD_SIZE,
 } from '../config';
+import {
+  EVENT_BY_ID,
+  createInitialRunConditions,
+  createSeededRng,
+  pickNextDynamicEvent,
+  rollSpecialCardOptions,
+} from '../events';
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
 import type {
+  DynamicEventId,
   ElementDefinition,
   EnemyArchetype,
   PlayerStats,
+  RunConditionState,
   SaveData,
   SkillLevels,
   UpgradeOption,
@@ -29,7 +38,22 @@ import {
   rollUpgradeOptions,
 } from '../upgrades';
 
-type GamePhase = 'title' | 'playing' | 'levelup' | 'element_choice' | 'gameover';
+type GamePhase = 'title' | 'playing' | 'levelup' | 'element_choice' | 'special_card' | 'gameover';
+
+interface ActiveEventState {
+  id: DynamicEventId;
+  title: string;
+  accentHex: string;
+  progress: number;
+  target: number;
+  endsAtMs: number;
+  centerX: number;
+  centerY: number;
+  radius: number;
+  visuals: Phaser.GameObjects.GameObject[];
+  runnerSprite?: Phaser.GameObjects.Sprite;
+  rogueEnemy?: EnemyEntity;
+}
 
 interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   archetype: EnemyArchetype;
@@ -39,8 +63,12 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   stunUntil: number;
   burnUntil: number;
   nextBurnTickMs: number;
+  poisonUntil: number;
+  nextPoisonTickMs: number;
   knockbackUntil: number;
   hitFlashUntil: number;
+  isEventPillar?: boolean;
+  isEventRogue?: boolean;
 }
 
 interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
@@ -55,7 +83,7 @@ interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
 }
 
 interface PickupEntity extends Phaser.Physics.Arcade.Sprite {
-  kind: 'xp' | 'heal';
+  kind: 'xp' | 'heal' | 'sealed_scroll';
   value: number;
 }
 
@@ -86,6 +114,10 @@ export class GameScene extends Phaser.Scene {
     THREE: Phaser.Input.Keyboard.Key;
     FOUR: Phaser.Input.Keyboard.Key;
     FIVE: Phaser.Input.Keyboard.Key;
+    R: Phaser.Input.Keyboard.Key;
+    L: Phaser.Input.Keyboard.Key;
+    E: Phaser.Input.Keyboard.Key;
+    I: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -110,7 +142,47 @@ export class GameScene extends Phaser.Scene {
   private nextWindBladeMs = 1300;
   private nextWaterRegenMs = 500;
   private nextEarthShieldMs = 0;
+  private nextToadLeapMs = 1500;
+  private nextSerpentTickMs = 700;
+  private nextAstralPulseMs = 2800;
+  private nextReaperSealMs = 4200;
   private cloneSprites: Phaser.GameObjects.Image[] = [];
+  private toadSprite: Phaser.GameObjects.Image | null = null;
+  private serpentSprite: Phaser.GameObjects.Image | null = null;
+  private armedLogs: Array<{
+    sprite: Phaser.GameObjects.Image;
+    detonateAtMs: number;
+    radius: number;
+    damage: number;
+  }> = [];
+  private activeToadLeap: {
+    startX: number;
+    startY: number;
+    targetX: number;
+    targetY: number;
+    startMs: number;
+    endMs: number;
+    radius: number;
+    damage: number;
+    isSage: boolean;
+  } | null = null;
+
+  // Dynamic events & rare conditions
+  private runSeed: number | null = null;
+  private rng: () => number = Math.random;
+  private debugEnabled = false;
+  private debugGodMode = false;
+  private runConditions: RunConditionState = createInitialRunConditions();
+  private lowHpToastShown = false;
+  private noDmgToastShown = false;
+  private activeEvent: ActiveEventState | null = null;
+  private nextEventMs = 35000;
+  private lastEventId: DynamicEventId | null = null;
+  private pendingSpecialScrolls = 0;
+  private eventHudText!: Phaser.GameObjects.Text;
+  private eventArrow!: Phaser.GameObjects.Triangle;
+  private debugHudText!: Phaser.GameObjects.Text;
+  private activeBanners: Phaser.GameObjects.Text[] = [];
 
   private invulnUntilMs = 0;
   private dodgeReadyAtMs = 0;
@@ -136,6 +208,7 @@ export class GameScene extends Phaser.Scene {
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
   private currentElementOptions: ElementDefinition[] = [];
+  private currentSpecialOptions: UpgradeOption[] = [];
   private pendingLevelUps = 0;
 
   constructor() {
@@ -143,6 +216,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    const params = new URLSearchParams(window.location.search);
+    const seedParam = params.get('seed');
+    if (seedParam !== null && seedParam.trim() !== '' && !Number.isNaN(Number(seedParam))) {
+      this.runSeed = Number(seedParam);
+      this.rng = createSeededRng(this.runSeed);
+    } else {
+      this.runSeed = null;
+      this.rng = Math.random;
+    }
+    this.debugEnabled = params.get('debug') === '1';
+
     registerGameTextures(this);
     this.saveData = loadSaveData();
     this.stats = createInitialPlayerStats();
@@ -225,6 +309,10 @@ export class GameScene extends Phaser.Scene {
       THREE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
       FOUR: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
       FIVE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
+      R: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R),
+      L: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.L),
+      E: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E),
+      I: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.I),
     };
 
     this.setupVirtualJoystick();
@@ -383,6 +471,40 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(102);
+
+    this.eventHudText = this.add
+      .text(0, 50, '', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#facc15',
+        backgroundColor: '#0f172acc',
+        padding: { x: 8, y: 4 },
+        align: 'center',
+      })
+      .setOrigin(0.5, 0)
+      .setScrollFactor(0)
+      .setDepth(103)
+      .setVisible(false);
+
+    this.eventArrow = this.add
+      .triangle(0, 0, 0, -10, 18, 0, 0, 10, 0xfacc15, 0.95)
+      .setStrokeStyle(1.5, 0x0f172a, 1)
+      .setScrollFactor(0)
+      .setDepth(104)
+      .setVisible(false);
+
+    this.debugHudText = this.add
+      .text(16, 0, '[DEBUG] L=+Nv  E=Evento  I=Invuln', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        backgroundColor: '#0f172acc',
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(0, 1)
+      .setScrollFactor(0)
+      .setDepth(104)
+      .setVisible(this.debugEnabled);
   }
 
   private clearOverlay(): void {
@@ -426,10 +548,13 @@ export class GameScene extends Phaser.Scene {
     this.killsText.setPosition(w - 16, 24);
     this.dodgeBtnBg.setPosition(w - 58, h - 62);
     this.dodgeBtnLabel.setPosition(w - 58, h - 62);
+    this.eventHudText.setPosition(w / 2, narrow ? 48 : 52);
+    this.debugHudText.setPosition(16, h - 12);
 
     this.refreshHud();
     if (this.phase === 'title') this.showTitleOverlay();
     else if (this.phase === 'element_choice') this.showElementChoiceOverlay(this.currentElementOptions);
+    else if (this.phase === 'special_card') this.showSpecialCardOverlay(this.currentSpecialOptions);
     else if (this.phase === 'levelup') this.showLevelUpOverlay(this.currentUpgradeOptions);
     else if (this.phase === 'gameover') this.showGameOverOverlay();
   }
@@ -437,6 +562,7 @@ export class GameScene extends Phaser.Scene {
   private startNewRun(): void {
     this.clearEntities();
     this.clearOverlay();
+    this.rng = this.runSeed !== null ? createSeededRng(this.runSeed) : Math.random;
 
     this.stats = createInitialPlayerStats();
     this.skills = createInitialSkillLevels();
@@ -454,12 +580,23 @@ export class GameScene extends Phaser.Scene {
     this.nextWindBladeMs = 1100;
     this.nextWaterRegenMs = 500;
     this.nextEarthShieldMs = 0;
+    this.nextToadLeapMs = 1500;
+    this.nextSerpentTickMs = 700;
+    this.nextAstralPulseMs = 2800;
+    this.nextReaperSealMs = 4200;
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
     this.dodgeEndAtMs = 0;
     this.pendingLevelUps = 0;
+    this.pendingSpecialScrolls = 0;
+    this.runConditions = createInitialRunConditions();
+    this.lowHpToastShown = false;
+    this.noDmgToastShown = false;
+    this.nextEventMs = 35000;
+    this.lastEventId = null;
     this.currentElementOptions = [];
     this.currentUpgradeOptions = [];
+    this.currentSpecialOptions = [];
     this.joyPointerId = null;
     this.joyVector.set(0, 0);
     this.joyBase.setVisible(false);
@@ -477,6 +614,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private clearEntities(): void {
+    this.clearActiveEvent();
     this.enemies.clear(true, true);
     this.projectiles.clear(true, true);
     this.pickups.clear(true, true);
@@ -484,6 +622,23 @@ export class GameScene extends Phaser.Scene {
       clone.destroy();
     }
     this.cloneSprites = [];
+    if (this.toadSprite) {
+      this.toadSprite.destroy();
+      this.toadSprite = null;
+    }
+    if (this.serpentSprite) {
+      this.serpentSprite.destroy();
+      this.serpentSprite = null;
+    }
+    for (const log of this.armedLogs) {
+      if (log.sprite.active) log.sprite.destroy();
+    }
+    this.armedLogs = [];
+    this.activeToadLeap = null;
+    for (const b of this.activeBanners) {
+      if (b.active) b.destroy();
+    }
+    this.activeBanners = [];
   }
 
   update(_time: number, delta: number): void {
@@ -504,6 +659,19 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.phase === 'special_card') {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.ONE) && this.currentSpecialOptions[0]) {
+        this.selectSpecialCard(this.currentSpecialOptions[0]);
+      } else if (Phaser.Input.Keyboard.JustDown(this.keys.TWO) && this.currentSpecialOptions[1]) {
+        this.selectSpecialCard(this.currentSpecialOptions[1]);
+      } else if (Phaser.Input.Keyboard.JustDown(this.keys.THREE) && this.currentSpecialOptions[2]) {
+        this.selectSpecialCard(this.currentSpecialOptions[2]);
+      } else if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
+        this.refuseSpecialCard();
+      }
+      return;
+    }
+
     if (this.phase === 'levelup') {
       if (Phaser.Input.Keyboard.JustDown(this.keys.ONE) && this.currentUpgradeOptions[0]) {
         this.selectUpgrade(this.currentUpgradeOptions[0]);
@@ -520,14 +688,51 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, 50);
     this.elapsedMs += dt;
 
+    if (this.debugEnabled) {
+      this.handleDebugHotkeys();
+    }
+
+    this.updateRunConditions(dt);
     this.updateElementalPassives();
     this.updateMovement();
     this.updateSpawning();
+    this.updateDynamicEvents(dt);
     this.updateEnemies();
     this.updateSkills();
     this.updateProjectiles();
     this.updatePickups(dt);
     this.refreshHud();
+  }
+
+  private handleDebugHotkeys(): void {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.L)) {
+      const prevRank = this.stats.rank;
+      const gained = addXp(this.stats, this.stats.xpToNext);
+      if (this.stats.rank !== prevRank) {
+        const rankInfo = RANK_BY_ID[this.stats.rank];
+        this.showBanner(`PATENTE PROMOVIDA: ${rankInfo.label.toUpperCase()}!`, rankInfo.color);
+      }
+      if (gained > 0) {
+        this.pendingLevelUps += gained;
+        this.openNextProgressionModal();
+      }
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.E) && !this.activeEvent) {
+      this.startDynamicEvent();
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.I)) {
+      this.debugGodMode = !this.debugGodMode;
+      this.showBanner(`DEBUG INVULNERABILIDADE: ${this.debugGodMode ? 'ON' : 'OFF'}`, '#fde047');
+    }
+  }
+
+  private updateRunConditions(dt: number): void {
+    this.runConditions.noDamageStreakSec += dt / 1000;
+    if (this.runConditions.noDamageStreakSec > this.runConditions.maxNoDamageStreakSec) {
+      this.runConditions.maxNoDamageStreakSec = this.runConditions.noDamageStreakSec;
+    }
+    if (!this.noDmgToastShown && this.runConditions.maxNoDamageStreakSec >= 25) {
+      this.noDmgToastShown = true;
+      this.showBanner('Sua percepção se aguçou...', '#e11d48');
+    }
   }
 
   private updateElementalPassives(): void {
@@ -598,6 +803,47 @@ export class GameScene extends Phaser.Scene {
     this.dodgeEndAtMs = this.elapsedMs + PLAYER_BASE.dodgeDurationMs;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.dodgeEndAtMs + 140);
     this.dodgeDir.copy(this.lastMoveDir);
+    const startX = this.player.x;
+    const startY = this.player.y;
+
+    // Substituição com Selo Explosivo (controlado por elapsedMs para pausar em modais)
+    if (this.skills.special_substitution > 0) {
+      const subLvl = this.skills.special_substitution;
+      const log = this.add.image(startX, startY, 'fx_log_bomb').setDepth(11);
+      this.armedLogs.push({
+        sprite: log,
+        detonateAtMs: this.elapsedMs + 420,
+        radius: 82 + (subLvl - 1) * 14,
+        damage: Math.round(30 + (subLvl - 1) * 12),
+      });
+    }
+
+    // Olho Carmesim — Contra-ataque ao esquivar
+    if (this.skills.eye_crimson > 0) {
+      const eyeLvl = this.skills.eye_crimson;
+      const radius = 92 + eyeLvl * 10;
+      const dmg = Math.round(24 + eyeLvl * 9);
+      const slash = this.add
+        .circle(startX, startY, 16, 0xe11d48, 0.28)
+        .setStrokeStyle(3, 0xfda4af, 0.95)
+        .setDepth(14);
+      this.tweens.add({
+        targets: slash,
+        scale: radius / 16,
+        alpha: 0,
+        duration: 210,
+        onComplete: () => slash.destroy(),
+      });
+      this.enemies.children.each((obj) => {
+        const enemy = obj as EnemyEntity;
+        if (!enemy.active) return true;
+        const d = Phaser.Math.Distance.Between(startX, startY, enemy.x, enemy.y);
+        if (d <= radius + enemy.archetype.radius) {
+          this.damageEnemy(enemy, dmg, 0xf43f5e, true);
+        }
+        return true;
+      });
+    }
 
     // Smoke-bomb puff at departure point
     for (let i = 0; i < 7; i++) {
@@ -642,7 +888,7 @@ export class GameScene extends Phaser.Scene {
     const hpScale = 1 + sec / 95;
 
     for (let i = 0; i < packSize; i++) {
-      const roll = Math.random();
+      const roll = this.rng();
       let archetype = ENEMY_ARCHETYPES.bandit;
       if (sec > 35 && roll < 0.24) archetype = ENEMY_ARCHETYPES.samurai;
       else if (sec > 15 && roll < 0.52) archetype = ENEMY_ARCHETYPES.kunoichi;
@@ -650,10 +896,226 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnEnemy(archetype: EnemyArchetype, hpScale: number): void {
+  private clearActiveEvent(): void {
+    if (!this.activeEvent) return;
+    for (const v of this.activeEvent.visuals) {
+      if (v.active) v.destroy();
+    }
+    if (this.activeEvent.runnerSprite && this.activeEvent.runnerSprite.active) {
+      this.activeEvent.runnerSprite.destroy();
+    }
+    if (this.activeEvent.rogueEnemy && this.activeEvent.rogueEnemy.active) {
+      this.activeEvent.rogueEnemy.destroy();
+    }
+    // Remove any remaining event pillars
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (enemy.active && enemy.isEventPillar) {
+        enemy.destroy();
+      }
+      return true;
+    });
+    this.activeEvent = null;
+    this.eventHudText.setVisible(false);
+    this.eventArrow.setVisible(false);
+  }
+
+  private startDynamicEvent(forcedId?: DynamicEventId): void {
+    const def = forcedId
+      ? EVENT_BY_ID[forcedId]
+      : pickNextDynamicEvent(this.elapsedMs / 1000, this.lastEventId, this.rng);
+    this.lastEventId = def.id;
+
+    const angle = this.rng() * Math.PI * 2;
+    const dist = 250;
+    const cx = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * dist, 180, WORLD_SIZE - 180);
+    const cy = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * dist, 180, WORLD_SIZE - 180);
+
+    const ev: ActiveEventState = {
+      id: def.id,
+      title: def.title,
+      accentHex: def.accentHex,
+      progress: 0,
+      target: def.targetCount,
+      endsAtMs: this.elapsedMs + def.durationSec * 1000,
+      centerX: cx,
+      centerY: cy,
+      radius: 170,
+      visuals: [],
+    };
+
+    if (def.id === 'evt_kill_circle') {
+      const ring = this.add
+        .circle(cx, cy, ev.radius, 0xf97316, 0.14)
+        .setStrokeStyle(3.5, 0xfb923c, 0.9)
+        .setDepth(3);
+      ev.visuals.push(ring);
+    } else if (def.id === 'evt_seal_pillars') {
+      for (let i = 0; i < def.targetCount; i++) {
+        const pAngle = angle + (i * Math.PI * 2) / def.targetCount;
+        const px = Phaser.Math.Clamp(this.player.x + Math.cos(pAngle) * 260, 100, WORLD_SIZE - 100);
+        const py = Phaser.Math.Clamp(this.player.y + Math.sin(pAngle) * 260, 100, WORLD_SIZE - 100);
+        const pillar = this.enemies.create(px, py, 'evt_pillar') as EnemyEntity;
+        pillar.setDepth(8);
+        pillar.setData('uid', this.nextEnemyUid++);
+        pillar.archetype = {
+          id: 'samurai',
+          textureKey: 'evt_pillar',
+          hp: 90,
+          speed: 0,
+          damage: 0,
+          xpValue: 18,
+          radius: 18,
+        };
+        pillar.maxHp = Math.round(90 * (1 + this.elapsedMs / 120000));
+        pillar.hp = pillar.maxHp;
+        pillar.slowUntil = 0;
+        pillar.stunUntil = 0;
+        pillar.burnUntil = 0;
+        pillar.nextBurnTickMs = 0;
+        pillar.poisonUntil = 0;
+        pillar.nextPoisonTickMs = 0;
+        pillar.knockbackUntil = 0;
+        pillar.hitFlashUntil = 0;
+        pillar.isEventPillar = true;
+        pillar.setImmovable(true);
+        pillar.setCircle(18, pillar.width / 2 - 18, pillar.height / 2 - 18);
+      }
+    } else if (def.id === 'evt_ninja_hound' || def.id === 'evt_granny_cat') {
+      const tex = def.id === 'evt_ninja_hound' ? 'evt_hound' : 'evt_cat';
+      const runner = this.add.sprite(cx, cy, tex).setDepth(11);
+      ev.runnerSprite = runner;
+    } else if (def.id === 'evt_rogue_cloak') {
+      const rogue = this.spawnEnemy(ENEMY_ARCHETYPES.rogue_cloak, 1 + this.elapsedMs / 110000);
+      rogue.setPosition(cx, cy);
+      rogue.isEventRogue = true;
+      ev.rogueEnemy = rogue;
+    }
+
+    this.activeEvent = ev;
+    this.showBanner(`EVENTO: ${def.title.toUpperCase()}!`, def.accentHex);
+  }
+
+  private completeActiveEvent(dropX: number, dropY: number): void {
+    if (!this.activeEvent) return;
+    const title = this.activeEvent.title;
+    const isRogue = this.activeEvent.id === 'evt_rogue_cloak';
+    this.clearActiveEvent();
+
+    this.runConditions.eventsCompleted += 1;
+    if (isRogue) {
+      this.runConditions.roguesDefeated += 1;
+    }
+    this.nextEventMs = this.elapsedMs + 55000;
+
+    const sx = Phaser.Math.Clamp(dropX, 60, WORLD_SIZE - 60);
+    const sy = Phaser.Math.Clamp(dropY, 60, WORLD_SIZE - 60);
+    const scroll = this.pickups.create(sx, sy, 'pickup_sealed_scroll') as PickupEntity;
+    scroll.setDepth(8);
+    scroll.kind = 'sealed_scroll';
+    scroll.value = 1;
+
+    this.showBanner(`${title.toUpperCase()} CONCLUÍDO! COLETE O PERGAMINHO!`, '#facc15');
+  }
+
+  private updateDynamicEvents(dt: number): void {
+    if (!this.activeEvent) {
+      if (this.elapsedMs >= this.nextEventMs) {
+        this.startDynamicEvent();
+      }
+      return;
+    }
+
+    const ev = this.activeEvent;
+    if (this.elapsedMs >= ev.endsAtMs) {
+      const failedTitle = ev.title;
+      this.clearActiveEvent();
+      this.nextEventMs = this.elapsedMs + 48000;
+      this.showBanner(`EVENTO EXPIRADO: ${failedTitle}`, '#94a3b8');
+      return;
+    }
+
+    // Runner chase logic (Cão Ninja / Gato da Vovó Kunoichi)
+    if (ev.runnerSprite && ev.runnerSprite.active) {
+      const runner = ev.runnerSprite;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, runner.x, runner.y);
+      if (dist <= 48) {
+        this.completeActiveEvent(runner.x, runner.y);
+        return;
+      }
+      const awayAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y, runner.x, runner.y);
+      const jitter = Math.sin(this.elapsedMs * 0.005) * 0.45;
+      const fleeSpeed = ev.id === 'evt_ninja_hound' ? 158 : 142;
+      const nx = Phaser.Math.Clamp(
+        runner.x + Math.cos(awayAngle + jitter) * fleeSpeed * (dt / 1000),
+        90,
+        WORLD_SIZE - 90
+      );
+      const ny = Phaser.Math.Clamp(
+        runner.y + Math.sin(awayAngle + jitter) * fleeSpeed * (dt / 1000),
+        90,
+        WORLD_SIZE - 90
+      );
+      runner.setPosition(nx, ny);
+      runner.setFlipX(nx < this.player.x);
+      ev.centerX = nx;
+      ev.centerY = ny;
+    } else if (ev.rogueEnemy && ev.rogueEnemy.active) {
+      ev.centerX = ev.rogueEnemy.x;
+      ev.centerY = ev.rogueEnemy.y;
+    } else if (ev.id === 'evt_seal_pillars') {
+      let nearestPillar: EnemyEntity | null = null;
+      let bestDist = Infinity;
+      this.enemies.children.each((obj) => {
+        const enemy = obj as EnemyEntity;
+        if (!enemy.active || !enemy.isEventPillar) return true;
+        const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestPillar = enemy;
+        }
+        return true;
+      });
+      if (nearestPillar) {
+        ev.centerX = (nearestPillar as EnemyEntity).x;
+        ev.centerY = (nearestPillar as EnemyEntity).y;
+      }
+    }
+
+    // Update offscreen directional arrow
+    const cam = this.cameras.main;
+    const screenX = ev.centerX - cam.scrollX;
+    const screenY = ev.centerY - cam.scrollY;
+    const inView = screenX >= 20 && screenX <= cam.width - 20 && screenY >= 20 && screenY <= cam.height - 20;
+    if (inView) {
+      this.eventArrow.setVisible(false);
+    } else {
+      const angle = Phaser.Math.Angle.Between(cam.width / 2, cam.height / 2, screenX, screenY);
+      const pad = 28;
+      let ax = Phaser.Math.Clamp(screenX, pad, cam.width - pad);
+      let ay = Phaser.Math.Clamp(screenY, pad + 30, cam.height - pad);
+      // Keep arrow clear of the bottom-right Dodge button
+      const dodgeClearX = this.dodgeBtnBg.x - 58;
+      const dodgeClearY = this.dodgeBtnBg.y - 58;
+      if (ax > dodgeClearX && ay > dodgeClearY) {
+        if (ax - dodgeClearX < ay - dodgeClearY) {
+          ax = dodgeClearX;
+        } else {
+          ay = dodgeClearY;
+        }
+      }
+      this.eventArrow
+        .setPosition(ax, ay)
+        .setRotation(angle)
+        .setFillStyle(Phaser.Display.Color.HexStringToColor(ev.accentHex).color, 0.95)
+        .setVisible(true);
+    }
+  }
+
+  private spawnEnemy(archetype: EnemyArchetype, hpScale: number): EnemyEntity {
     const cam = this.cameras.main;
     const spawnDist = Math.max(cam.width, cam.height) * 0.56 + 70;
-    const angle = Math.random() * Math.PI * 2;
+    const angle = this.rng() * Math.PI * 2;
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 40, WORLD_SIZE - 40);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * spawnDist, 40, WORLD_SIZE - 40);
 
@@ -667,6 +1129,8 @@ export class GameScene extends Phaser.Scene {
     enemy.stunUntil = 0;
     enemy.burnUntil = 0;
     enemy.nextBurnTickMs = 0;
+    enemy.poisonUntil = 0;
+    enemy.nextPoisonTickMs = 0;
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
     enemy.setCircle(
@@ -674,6 +1138,7 @@ export class GameScene extends Phaser.Scene {
       enemy.width / 2 - archetype.radius,
       enemy.height / 2 - archetype.radius
     );
+    return enemy;
   }
 
   private updateEnemies(): void {
@@ -692,6 +1157,19 @@ export class GameScene extends Phaser.Scene {
         const burnDmg = Math.max(4, Math.round(5 + this.stats.level * 0.6));
         this.damageEnemy(enemy, burnDmg, 0xfb923c, true, false);
         if (!enemy.active) return true;
+      }
+
+      // Pacto da Serpente — Veneno (DoT)
+      if (enemy.poisonUntil > this.elapsedMs && this.elapsedMs >= enemy.nextPoisonTickMs) {
+        enemy.nextPoisonTickMs = this.elapsedMs + 550;
+        const poisonDmg = Math.max(5, Math.round(6 + this.skills.summon_serpent * 3.5));
+        this.damageEnemy(enemy, poisonDmg, 0x4ade80, true, false);
+        if (!enemy.active) return true;
+      }
+
+      if (enemy.isEventPillar) {
+        enemy.setVelocity(0, 0);
+        return true;
       }
 
       if (this.elapsedMs < enemy.knockbackUntil) return true;
@@ -721,6 +1199,22 @@ export class GameScene extends Phaser.Scene {
   private updateSkills(): void {
     const cdMult = this.getSkillCooldownMult();
 
+    // Processa troncos explosivos armados no tempo da run (elapsedMs)
+    if (this.armedLogs.length > 0) {
+      const remaining: typeof this.armedLogs = [];
+      for (const item of this.armedLogs) {
+        if (this.elapsedMs >= item.detonateAtMs) {
+          const lx = item.sprite.x;
+          const ly = item.sprite.y;
+          if (item.sprite.active) item.sprite.destroy();
+          this.detonateFireball(lx, ly, item.radius, item.damage);
+        } else {
+          remaining.push(item);
+        }
+      }
+      this.armedLogs = remaining;
+    }
+
     // 1. Arma Base: Kunai Veloz (Nv. 1..10)
     if (this.elapsedMs >= this.nextKunaiMs) {
       const lvl = this.skills.kunai;
@@ -740,7 +1234,8 @@ export class GameScene extends Phaser.Scene {
     // 3. Genjutsu: Domínio da Névoa (aura sem projétil)
     if (this.skills.genjutsu_aura > 0) {
       const lvl = this.skills.genjutsu_aura;
-      const radius = 92 + (lvl - 1) * 16;
+      const mistRadiusMult = this.skills.eye_mist > 0 ? 1.25 : 1;
+      const radius = Math.round((92 + (lvl - 1) * 16) * mistRadiusMult);
       this.genjutsuRing.setVisible(true).setPosition(this.player.x, this.player.y).setRadius(radius);
       const pulseScale = 0.92 + Math.sin(this.elapsedMs * 0.006) * 0.08;
       this.genjutsuPulse
@@ -808,6 +1303,194 @@ export class GameScene extends Phaser.Scene {
       this.nextWindBladeMs = this.elapsedMs + cooldown;
       this.fireWindBlade(lvl);
     }
+
+    // 10. Invocação: Pacto do Sapo (Nv.10 = Modo Sábio dos Sapos)
+    if (this.skills.summon_toad > 0) {
+      this.updateSummonToad(this.skills.summon_toad, cdMult);
+    }
+
+    // 11. Invocação: Pacto da Serpente (Nv.10 = Modo Sábio das Serpentes)
+    if (this.skills.summon_serpent > 0) {
+      this.updateSummonSerpent(this.skills.summon_serpent, cdMult);
+    }
+
+    // 12. Poder Ocular: Olho Astral (pulso gravitacional periódico)
+    if (this.skills.eye_astral > 0 && this.elapsedMs >= this.nextAstralPulseMs) {
+      const lvl = this.skills.eye_astral;
+      const cooldown = Math.round(Math.max(1600, 3400 - (lvl - 1) * 190) * cdMult);
+      this.nextAstralPulseMs = this.elapsedMs + cooldown;
+      this.triggerAstralPulse(lvl);
+    }
+
+    // 13. Jutsu Proibido: Selo do Ceifador (execução periódica)
+    if (this.skills.forbidden_reaper_seal > 0 && this.elapsedMs >= this.nextReaperSealMs) {
+      const lvl = this.skills.forbidden_reaper_seal;
+      const cooldown = Math.round(Math.max(2100, 4500 - (lvl - 1) * 240) * cdMult);
+      this.nextReaperSealMs = this.elapsedMs + cooldown;
+      this.triggerReaperSeal(lvl);
+    }
+  }
+
+  private updateSummonToad(lvl: number, cdMult: number): void {
+    const isSage = lvl >= 10;
+    if (!this.toadSprite) {
+      this.toadSprite = this.add.image(this.player.x + 42, this.player.y + 24, 'summon_toad').setDepth(10);
+    }
+    this.toadSprite.setScale(isSage ? 1.35 : 0.95 + lvl * 0.03);
+    if (isSage) this.toadSprite.setTint(0xfde047);
+
+    // Avança salto em andamento usando tempo da run (elapsedMs) para não cancelar em modais
+    if (this.activeToadLeap) {
+      const leap = this.activeToadLeap;
+      const t = Phaser.Math.Clamp(
+        (this.elapsedMs - leap.startMs) / Math.max(1, leap.endMs - leap.startMs),
+        0,
+        1
+      );
+      const eased = 1 - (1 - t) * (1 - t);
+      this.toadSprite.setPosition(
+        Phaser.Math.Linear(leap.startX, leap.targetX, eased),
+        Phaser.Math.Linear(leap.startY, leap.targetY, eased)
+      );
+      if (t >= 1) {
+        this.activeToadLeap = null;
+        const slam = this.add
+          .circle(leap.targetX, leap.targetY, 16, leap.isSage ? 0xfacc15 : 0x10b981, 0.35)
+          .setStrokeStyle(3, leap.isSage ? 0xfef08a : 0x6ee7b7, 0.95)
+          .setDepth(11);
+        this.tweens.add({
+          targets: slam,
+          scale: leap.radius / 16,
+          alpha: 0,
+          duration: 240,
+          onComplete: () => slam.destroy(),
+        });
+        this.enemies.children.each((obj) => {
+          const enemy = obj as EnemyEntity;
+          if (!enemy.active) return true;
+          const d = Phaser.Math.Distance.Between(leap.targetX, leap.targetY, enemy.x, enemy.y);
+          if (d <= leap.radius + enemy.archetype.radius) {
+            this.damageEnemy(enemy, leap.damage, leap.isSage ? 0xfacc15 : 0x34d399, true);
+          }
+          return true;
+        });
+      }
+      return;
+    }
+
+    if (this.elapsedMs < this.nextToadLeapMs) return;
+    const cooldown = Math.round(Math.max(850, 1850 - (lvl - 1) * 105) * cdMult);
+    this.nextToadLeapMs = this.elapsedMs + cooldown;
+
+    const target = this.findNearestEnemy(Math.round(520 * this.getRangeMult()));
+    const tx = target ? target.x : this.player.x + Math.round((this.rng() * 2 - 1) * 90);
+    const ty = target ? target.y : this.player.y + Math.round((this.rng() * 2 - 1) * 90);
+
+    this.activeToadLeap = {
+      startX: this.toadSprite.x,
+      startY: this.toadSprite.y,
+      targetX: tx,
+      targetY: ty,
+      startMs: this.elapsedMs,
+      endMs: this.elapsedMs + 240,
+      radius: isSage ? 135 : 74 + (lvl - 1) * 7,
+      damage: Math.round((26 + (lvl - 1) * 9) * (isSage ? 1.25 : 1)),
+      isSage,
+    };
+  }
+
+  private updateSummonSerpent(lvl: number, cdMult: number): void {
+    const isSage = lvl >= 10;
+    if (!this.serpentSprite) {
+      this.serpentSprite = this.add.image(this.player.x - 42, this.player.y, 'summon_serpent').setDepth(10);
+    }
+    const orbitR = 76 + lvl * 4;
+    const angle = -this.elapsedMs * (isSage ? 0.0042 : 0.003);
+    const sx = this.player.x + Math.cos(angle) * orbitR;
+    const sy = this.player.y + Math.sin(angle) * orbitR;
+    this.serpentSprite.setPosition(sx, sy).setRotation(angle + Math.PI / 2);
+    this.serpentSprite.setScale(isSage ? 1.25 : 0.95 + lvl * 0.025);
+    if (isSage) this.serpentSprite.setTint(0x4ade80);
+
+    if (this.elapsedMs < this.nextSerpentTickMs) return;
+    this.nextSerpentTickMs = this.elapsedMs + Math.round(520 * cdMult);
+
+    const strikeR = isSage ? 115 : 68 + lvl * 4;
+    const dmg = Math.round(14 + (lvl - 1) * 5);
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active) return true;
+      const d = Phaser.Math.Distance.Between(sx, sy, enemy.x, enemy.y);
+      if (d <= strikeR + enemy.archetype.radius) {
+        enemy.poisonUntil = Math.max(enemy.poisonUntil, this.elapsedMs + (isSage ? 4500 : 3000));
+        if (enemy.nextPoisonTickMs <= this.elapsedMs) {
+          enemy.nextPoisonTickMs = this.elapsedMs + 550;
+        }
+        this.damageEnemy(enemy, dmg, 0x4ade80, false);
+      }
+      return true;
+    });
+  }
+
+  private triggerAstralPulse(lvl: number): void {
+    const radius = 150 + (lvl - 1) * 16;
+    const dmg = Math.round(20 + (lvl - 1) * 8);
+    const pulse = this.add
+      .circle(this.player.x, this.player.y, radius, 0x7c3aed, 0.14)
+      .setStrokeStyle(3, 0xe879f9, 0.9)
+      .setDepth(11);
+    this.tweens.add({
+      targets: pulse,
+      scale: 0.25,
+      alpha: 0,
+      duration: 280,
+      onComplete: () => pulse.destroy(),
+    });
+
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active || enemy.isEventPillar) return true;
+      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (d <= radius + enemy.archetype.radius) {
+        if (!enemy.archetype.isBoss) {
+          const pullAngle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+          enemy.setVelocity(Math.cos(pullAngle) * 240, Math.sin(pullAngle) * 240);
+          enemy.knockbackUntil = Math.max(enemy.knockbackUntil, this.elapsedMs + 180);
+        }
+        this.damageEnemy(enemy, dmg, 0xe879f9, true);
+      }
+      return true;
+    });
+  }
+
+  private triggerReaperSeal(lvl: number): void {
+    const radius = 175 + (lvl - 1) * 14;
+    const executeThreshold = 0.18 + lvl * 0.03;
+    const baseDmg = Math.round(28 + (lvl - 1) * 10);
+
+    const wave = this.add
+      .circle(this.player.x, this.player.y, 18, 0x0f172a, 0.45)
+      .setStrokeStyle(4, 0xf59e0b, 0.95)
+      .setDepth(13);
+    this.tweens.add({
+      targets: wave,
+      scale: radius / 18,
+      alpha: 0,
+      duration: 300,
+      onComplete: () => wave.destroy(),
+    });
+
+    this.enemies.children.each((obj) => {
+      const enemy = obj as EnemyEntity;
+      if (!enemy.active) return true;
+      const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (d <= radius + enemy.archetype.radius) {
+        const shouldExecute =
+          !enemy.archetype.isBoss && !enemy.isEventPillar && enemy.hp / enemy.maxHp <= executeThreshold;
+        this.damageEnemy(enemy, shouldExecute ? enemy.hp + 10 : baseDmg, 0xf59e0b, true, false);
+      }
+      return true;
+    });
   }
 
   private updateShadowClones(lvl: number, cdMult: number): void {
@@ -1225,7 +1908,15 @@ export class GameScene extends Phaser.Scene {
     triggerElementals = true
   ): void {
     if (!enemy.active) return;
-    enemy.hp -= amount;
+
+    let finalAmount = Math.max(1, Math.round(amount * this.stats.damageMultiplier));
+    let finalColor = color;
+    if (triggerElementals && this.stats.critChance > 0 && this.rng() < this.stats.critChance) {
+      finalAmount = Math.round(finalAmount * 2);
+      finalColor = 0xfef08a;
+    }
+
+    enemy.hp -= finalAmount;
     enemy.setTintFill(0xffffff);
     enemy.hitFlashUntil = this.elapsedMs + 85;
 
@@ -1239,27 +1930,56 @@ export class GameScene extends Phaser.Scene {
       if (
         this.stats.elements.includes('raio') &&
         !enemy.archetype.isBoss &&
-        Math.random() < 0.18
+        !enemy.isEventPillar &&
+        this.rng() < 0.18
       ) {
         enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 500);
       }
     }
 
     if (showNumber) {
-      this.spawnDamageNumber(enemy.x, enemy.y - 12, amount, color);
+      this.spawnDamageNumber(enemy.x, enemy.y - 12, finalAmount, finalColor);
     }
 
     if (enemy.hp <= 0) {
       const ex = enemy.x;
       const ey = enemy.y;
       const arch = enemy.archetype;
+      const wasPillar = enemy.isEventPillar === true;
+      const wasRogue = enemy.isEventRogue === true;
       enemy.destroy();
 
       this.stats.kills += 1;
       this.spawnXpOrb(ex, ey, arch.xpValue, arch.isBoss || arch.xpValue >= 24);
 
-      if (arch.isBoss || Math.random() < 0.035) {
+      if (arch.isBoss || this.rng() < 0.035) {
         this.spawnHealPickup(ex + 12, ey);
+      }
+
+      // Dynamic Event progress tracking
+      if (this.activeEvent) {
+        if (this.activeEvent.id === 'evt_kill_circle' && !wasPillar) {
+          const d = Phaser.Math.Distance.Between(
+            ex,
+            ey,
+            this.activeEvent.centerX,
+            this.activeEvent.centerY
+          );
+          if (d <= this.activeEvent.radius) {
+            this.activeEvent.progress += 1;
+            if (this.activeEvent.progress >= this.activeEvent.target) {
+              this.completeActiveEvent(ex, ey);
+            }
+          }
+        } else if (this.activeEvent.id === 'evt_seal_pillars' && wasPillar) {
+          this.activeEvent.progress += 1;
+          if (this.activeEvent.progress >= this.activeEvent.target) {
+            this.completeActiveEvent(ex, ey);
+          }
+        } else if (this.activeEvent.id === 'evt_rogue_cloak' && wasRogue) {
+          this.activeEvent.progress += 1;
+          this.completeActiveEvent(ex, ey);
+        }
       }
     }
   }
@@ -1329,6 +2049,13 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (item.kind === 'sealed_scroll') {
+      item.destroy();
+      this.pendingSpecialScrolls += 1;
+      this.openNextProgressionModal();
+      return;
+    }
+
     const prevRank = this.stats.rank;
     const levelsGained = addXp(this.stats, item.value);
     item.destroy();
@@ -1349,9 +2076,10 @@ export class GameScene extends Phaser.Scene {
     enemyObj: Phaser.Types.Physics.Arcade.GameObjectWithBody
   ): void {
     if (this.phase !== 'playing') return;
+    if (this.debugGodMode) return;
     if (this.elapsedMs < this.invulnUntilMs) return;
     const enemy = enemyObj as EnemyEntity;
-    if (!enemy.active) return;
+    if (!enemy.active || enemy.isEventPillar || enemy.archetype.damage <= 0) return;
 
     this.invulnUntilMs = this.elapsedMs + PLAYER_BASE.invulnAfterHitMs;
 
@@ -1367,6 +2095,10 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    if (incoming > 0) {
+      this.runConditions.noDamageStreakSec = 0;
+    }
+
     this.stats.hp = Math.max(0, this.stats.hp - incoming);
     this.cameras.main.shake(110, 0.006);
     this.spawnDamageNumber(
@@ -1376,13 +2108,26 @@ export class GameScene extends Phaser.Scene {
       incoming > 0 ? 0xef4444 : 0xd97706
     );
 
+    if (this.stats.hp > 0 && this.stats.hp <= this.stats.maxHp * 0.25) {
+      this.runConditions.survivedLowHp = true;
+      if (!this.lowHpToastShown) {
+        this.lowHpToastShown = true;
+        this.showBanner('Algo despertou em seu olhar...', '#e11d48');
+      }
+    }
+
     if (this.stats.hp <= 0) {
       this.triggerGameOver();
     }
   }
 
   private openNextProgressionModal(): void {
-    if (this.phase !== 'playing' && this.phase !== 'levelup' && this.phase !== 'element_choice') {
+    if (
+      this.phase !== 'playing' &&
+      this.phase !== 'levelup' &&
+      this.phase !== 'element_choice' &&
+      this.phase !== 'special_card'
+    ) {
       return;
     }
 
@@ -1399,6 +2144,26 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    if (this.pendingSpecialScrolls > 0) {
+      this.pendingSpecialScrolls -= 1;
+      const specials = rollSpecialCardOptions(
+        this.skills,
+        this.stats,
+        this.runConditions,
+        3,
+        this.rng
+      );
+      if (specials.length > 0) {
+        this.phase = 'special_card';
+        this.physics.world.pause();
+        this.player.setVelocity(0, 0);
+        this.currentSpecialOptions = specials;
+        this.refreshHud();
+        this.showSpecialCardOverlay(specials);
+        return;
+      }
+    }
+
     if (this.pendingLevelUps <= 0) {
       this.phase = 'playing';
       this.physics.world.resume();
@@ -1407,7 +2172,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.pendingLevelUps -= 1;
-    const options = rollUpgradeOptions(this.skills, this.stats, 3);
+    const options = rollUpgradeOptions(this.skills, this.stats, 3, this.rng);
     if (options.length === 0) {
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
       this.openNextProgressionModal();
@@ -1420,6 +2185,26 @@ export class GameScene extends Phaser.Scene {
     this.currentUpgradeOptions = options;
     this.refreshHud();
     this.showLevelUpOverlay(options);
+  }
+
+  private selectSpecialCard(option: UpgradeOption): void {
+    applyUpgrade(this.skills, this.stats, option.id);
+    this.currentSpecialOptions = [];
+    this.clearOverlay();
+    if (option.id === 'summon_toad' && this.skills.summon_toad === 10) {
+      this.showBanner('MODO SÁBIO DOS SAPOS ATIVADO!', '#facc15');
+    } else if (option.id === 'summon_serpent' && this.skills.summon_serpent === 10) {
+      this.showBanner('MODO SÁBIO DAS SERPENTES ATIVADO!', '#4ade80');
+    }
+    this.openNextProgressionModal();
+  }
+
+  private refuseSpecialCard(): void {
+    this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 30);
+    this.currentSpecialOptions = [];
+    this.clearOverlay();
+    this.showBanner('PERGAMINHO RECUSADO (+30 HP)', '#94a3b8');
+    this.openNextProgressionModal();
   }
 
   private selectElement(el: ElementDefinition): void {
@@ -1443,19 +2228,37 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'gameover';
     this.physics.world.pause();
     this.player.setVelocity(0, 0);
-    this.saveData = recordRunResult({
-      timeSec: this.elapsedMs / 1000,
-      kills: this.stats.kills,
-      level: this.stats.level,
-    });
+    if (!this.debugEnabled) {
+      this.saveData = recordRunResult({
+        timeSec: this.elapsedMs / 1000,
+        kills: this.stats.kills,
+        level: this.stats.level,
+      });
+    }
     this.refreshHud();
     this.showGameOverOverlay();
   }
 
   private showBanner(text: string, color: string): void {
+    this.activeBanners = this.activeBanners.filter((b) => b.active);
+    if (this.activeBanners.length >= 3) {
+      const oldest = this.activeBanners.shift();
+      if (oldest && oldest.active) {
+        this.tweens.killTweensOf(oldest);
+        oldest.destroy();
+      }
+    }
+
+    const baseY = 92;
+    const lineGap = 28;
+    this.activeBanners.forEach((b, idx) => {
+      b.setY(baseY + idx * lineGap);
+    });
+
+    const startY = baseY + this.activeBanners.length * lineGap;
     const banner = this.add
-      .text(this.scale.width / 2, 74, text, {
-        fontSize: '20px',
+      .text(this.scale.width / 2, startY, text, {
+        fontSize: '18px',
         fontStyle: 'bold',
         color,
         stroke: '#000000',
@@ -1464,13 +2267,18 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(150);
+    this.activeBanners.push(banner);
+
     this.tweens.add({
       targets: banner,
-      y: 54,
+      y: startY - 14,
       alpha: 0,
       delay: 1400,
       duration: 500,
-      onComplete: () => banner.destroy(),
+      onComplete: () => {
+        this.activeBanners = this.activeBanners.filter((b) => b !== banner);
+        banner.destroy();
+      },
     });
   }
 
@@ -1505,7 +2313,32 @@ export class GameScene extends Phaser.Scene {
     if (this.skills.ninjutsu_earth_spikes > 0) activeLines.push(`Terra Nv.${this.skills.ninjutsu_earth_spikes}`);
     if (this.skills.ninjutsu_lightning > 0) activeLines.push(`Raio Nv.${this.skills.ninjutsu_lightning}`);
     if (this.skills.ninjutsu_wind_blade > 0) activeLines.push(`Vento Nv.${this.skills.ninjutsu_wind_blade}`);
+    if (this.skills.summon_toad > 0) {
+      activeLines.push(this.skills.summon_toad >= 10 ? 'Sábio Sapo' : `Sapo Nv.${this.skills.summon_toad}`);
+    }
+    if (this.skills.summon_serpent > 0) {
+      activeLines.push(
+        this.skills.summon_serpent >= 10 ? 'Sábio Serpente' : `Serpente Nv.${this.skills.summon_serpent}`
+      );
+    }
+    if (this.skills.eye_crimson > 0) activeLines.push(`Carmesim Nv.${this.skills.eye_crimson}`);
+    if (this.skills.eye_mist > 0) activeLines.push(`Névoa Nv.${this.skills.eye_mist}`);
+    if (this.skills.eye_astral > 0) activeLines.push(`Astral Nv.${this.skills.eye_astral}`);
     this.skillsHudText.setText(activeLines.join('  •  '));
+
+    if (this.activeEvent) {
+      const remSec = Math.max(0, Math.ceil((this.activeEvent.endsAtMs - this.elapsedMs) / 1000));
+      const prog =
+        this.activeEvent.target > 1
+          ? ` (${this.activeEvent.progress}/${this.activeEvent.target})`
+          : '';
+      this.eventHudText
+        .setColor(this.activeEvent.accentHex)
+        .setText(`EVENTO: ${this.activeEvent.title}${prog}  •  ${remSec}s`)
+        .setVisible(true);
+    } else {
+      this.eventHudText.setVisible(false);
+    }
 
     const remainingDodge = Math.max(0, this.dodgeReadyAtMs - this.elapsedMs);
     if (remainingDodge <= 0) {
@@ -1672,6 +2505,112 @@ export class GameScene extends Phaser.Scene {
 
       this.registerOverlay([card, badge, desc]);
     });
+  }
+
+  private showSpecialCardOverlay(options: UpgradeOption[]): void {
+    this.clearOverlay();
+    const w = this.scale.width;
+    const h = this.scale.height;
+
+    const headerY = Math.max(22, Math.min(48, Math.round(h * 0.1)));
+    const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x090d14, 0.84);
+    const header = this.add
+      .text(w / 2, headerY, 'PERGAMINHO SELADO — CARDS ESPECIAIS', {
+        fontSize: Math.min(21, Math.max(13, Math.round(w * 0.034))) + 'px',
+        fontStyle: 'bold',
+        color: '#facc15',
+      })
+      .setOrigin(0.5);
+
+    this.registerOverlay([backdrop, header]);
+
+    const top = headerY + 26;
+    const bottom = h - 54;
+    const availH = Math.max(120, bottom - top);
+    const vertical = w < 540 && availH >= 230;
+    const gap = vertical ? 8 : 14;
+
+    const cardW = vertical
+      ? Math.min(340, w - 32)
+      : Math.min(220, Math.floor((w - 32 - gap * (options.length - 1)) / options.length));
+    const cardH = vertical
+      ? Math.max(68, Math.min(108, Math.floor((availH - gap * (options.length - 1)) / options.length)))
+      : Math.min(205, availH);
+
+    const compact = cardH < 96 || cardW < 185;
+    const totalStackH = options.length * cardH + (options.length - 1) * gap;
+    const stackStartY = top + Math.max(0, (availH - totalStackH) / 2) + cardH / 2;
+
+    options.forEach((opt, i) => {
+      const cx = vertical ? w / 2 : w / 2 + (i - (options.length - 1) / 2) * (cardW + gap);
+      const cy = vertical ? stackStartY + i * (cardH + gap) : top + availH / 2;
+
+      const card = this.add
+        .rectangle(cx, cy, cardW, cardH, 0x161224, 0.98)
+        .setStrokeStyle(3, opt.accentColor, 1)
+        .setInteractive({ useHandCursor: true });
+
+      const pad = compact ? 10 : 14;
+      const contentW = Math.max(80, cardW - pad * 2);
+      const badge = this.add.text(
+        cx - cardW / 2 + pad,
+        cy - cardH / 2 + (compact ? 7 : 11),
+        `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`,
+        {
+          fontSize: compact ? '10px' : '11px',
+          fontStyle: 'bold',
+          color: '#' + opt.accentColor.toString(16).padStart(6, '0'),
+        }
+      );
+
+      const name = this.add.text(
+        cx - cardW / 2 + pad,
+        badge.y + badge.height + (compact ? 3 : 6),
+        `${opt.name}  Nv.${opt.nextLevel}`,
+        {
+          fontSize: compact ? '13px' : '15px',
+          fontStyle: 'bold',
+          color: '#f8fafc',
+          wordWrap: { width: contentW, useAdvancedWrap: true },
+        }
+      );
+
+      const desc = this.add.text(
+        cx - cardW / 2 + pad,
+        name.y + name.height + (compact ? 4 : 8),
+        opt.description,
+        {
+          fontSize: compact ? '10px' : '12px',
+          color: '#cbd5e1',
+          wordWrap: { width: contentW, useAdvancedWrap: true },
+          lineSpacing: compact ? 1 : 3,
+        }
+      );
+
+      card.on('pointerover', () => card.setFillStyle(0x231b38, 1));
+      card.on('pointerout', () => card.setFillStyle(0x161224, 0.98));
+      card.on('pointerdown', () => this.selectSpecialCard(opt));
+
+      this.registerOverlay([card, badge, name, desc]);
+    });
+
+    // Refuse button (+30 HP)
+    const refuseY = h - 26;
+    const refuseBg = this.add
+      .rectangle(w / 2, refuseY, 210, 32, 0x1e293b, 0.95)
+      .setStrokeStyle(1.5, 0x64748b)
+      .setInteractive({ useHandCursor: true });
+    const refuseText = this.add
+      .text(w / 2, refuseY, '[R] RECUSAR (+30 HP)', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#cbd5e1',
+      })
+      .setOrigin(0.5);
+    refuseBg.on('pointerover', () => refuseBg.setFillStyle(0x334155, 1));
+    refuseBg.on('pointerout', () => refuseBg.setFillStyle(0x1e293b, 0.95));
+    refuseBg.on('pointerdown', () => this.refuseSpecialCard());
+    this.registerOverlay([refuseBg, refuseText]);
   }
 
   private showLevelUpOverlay(options: UpgradeOption[]): void {
