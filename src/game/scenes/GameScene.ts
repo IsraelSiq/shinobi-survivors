@@ -1187,10 +1187,11 @@ export class GameScene extends Phaser.Scene {
     const w = this.scale.width;
     const h = this.scale.height;
 
+    const headerY = Math.max(22, Math.min(54, Math.round(h * 0.11)));
     const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x090d14, 0.78);
     const header = this.add
-      .text(w / 2, Math.max(54, h / 2 - 175), `NÍVEL ${this.stats.level} — ESCOLHA UM PERGAMINHO`, {
-        fontSize: Math.min(24, Math.max(16, w * 0.04)) + 'px',
+      .text(w / 2, headerY, `NÍVEL ${this.stats.level} — ESCOLHA UM PERGAMINHO`, {
+        fontSize: Math.min(22, Math.max(14, Math.round(w * 0.036))) + 'px',
         fontStyle: 'bold',
         color: '#facc15',
       })
@@ -1198,44 +1199,62 @@ export class GameScene extends Phaser.Scene {
 
     this.registerOverlay([backdrop, header]);
 
-    const vertical = w < 680;
-    const cardW = vertical ? Math.min(340, w - 36) : Math.min(220, (w - 84) / 3);
-    const cardH = vertical ? 112 : 210;
-    const gap = 16;
+    const top = headerY + 26;
+    const bottom = h - 16;
+    const availH = Math.max(120, bottom - top);
+    const vertical = w < 540 && h > w;
+    const gap = vertical ? 10 : 14;
+
+    const cardW = vertical
+      ? Math.min(340, w - 32)
+      : Math.min(220, Math.floor((w - 32 - gap * (options.length - 1)) / options.length));
+    const cardH = vertical
+      ? Math.max(76, Math.min(116, Math.floor((availH - gap * (options.length - 1)) / options.length)))
+      : Math.min(210, availH);
+
+    const compact = cardH < 100;
+    const totalStackH = options.length * cardH + (options.length - 1) * gap;
+    const stackStartY = top + Math.max(0, (availH - totalStackH) / 2) + cardH / 2;
 
     options.forEach((opt, i) => {
       const cx = vertical ? w / 2 : w / 2 + (i - (options.length - 1) / 2) * (cardW + gap);
-      const cy = vertical ? h / 2 - 90 + i * (cardH + 12) : h / 2 + 10;
+      const cy = vertical ? stackStartY + i * (cardH + gap) : top + availH / 2;
 
       const card = this.add
         .rectangle(cx, cy, cardW, cardH, 0x131b2b, 0.96)
         .setStrokeStyle(2.5, opt.accentColor, 0.95)
         .setInteractive({ useHandCursor: true });
 
+      const pad = compact ? 10 : 14;
       const badge = this.add
-        .text(cx - cardW / 2 + 14, cy - cardH / 2 + 12, `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
-          fontSize: '11px',
+        .text(cx - cardW / 2 + pad, cy - cardH / 2 + (compact ? 8 : 12), `[${i + 1}] ${opt.schoolLabel.toUpperCase()}`, {
+          fontSize: compact ? '10px' : '11px',
           fontStyle: 'bold',
           color: '#' + opt.accentColor.toString(16).padStart(6, '0'),
         });
 
       const name = this.add.text(
-        cx - cardW / 2 + 14,
-        cy - cardH / 2 + 32,
+        cx - cardW / 2 + pad,
+        cy - cardH / 2 + (compact ? 23 : 32),
         `${opt.name}  Nv.${opt.nextLevel}`,
         {
-          fontSize: '16px',
+          fontSize: compact ? '14px' : '16px',
           fontStyle: 'bold',
           color: '#f8fafc',
         }
       );
 
-      const desc = this.add.text(cx - cardW / 2 + 14, cy - cardH / 2 + 58, opt.description, {
-        fontSize: '13px',
-        color: '#cbd5e1',
-        wordWrap: { width: cardW - 28 },
-        lineSpacing: 3,
-      });
+      const desc = this.add.text(
+        cx - cardW / 2 + pad,
+        cy - cardH / 2 + (compact ? 43 : 58),
+        opt.description,
+        {
+          fontSize: compact ? '11px' : '13px',
+          color: '#cbd5e1',
+          wordWrap: { width: cardW - pad * 2 },
+          lineSpacing: compact ? 1 : 3,
+        }
+      );
 
       card.on('pointerover', () => card.setFillStyle(0x1e293b, 1));
       card.on('pointerout', () => card.setFillStyle(0x131b2b, 0.96));
