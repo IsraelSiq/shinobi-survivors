@@ -1909,10 +1909,25 @@ export class GameScene extends Phaser.Scene {
         proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       }
     } else {
+      if (ult.element === 'vento') {
+        const slash = this.add
+          .rectangle(WORLD_SIZE / 2, this.player.y, WORLD_SIZE, 220, 0x2dd4bf, 0.35)
+          .setStrokeStyle(4, 0xccfbf1, 0.95)
+          .setDepth(20);
+        this.tweens.add({
+          targets: slash,
+          scaleY: 0.1,
+          alpha: 0,
+          duration: 420,
+          onComplete: () => slash.destroy(),
+        });
+      }
       this.enemies.children.each((obj) => {
         const enemy = obj as EnemyEntity;
         if (!enemy.active) return true;
-        if (!viewRect.contains(enemy.x, enemy.y)) return true;
+        const inWindHorizon =
+          ult.element === 'vento' && Math.abs(enemy.y - this.player.y) <= 130 + enemy.archetype.radius;
+        if (!viewRect.contains(enemy.x, enemy.y) && !inWindHorizon) return true;
         if (ult.element === 'terra' && !enemy.archetype.isBoss && !enemy.isEventPillar) {
           enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 1500);
         } else if (ult.element === 'agua') {
