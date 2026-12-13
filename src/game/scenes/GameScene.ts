@@ -1643,8 +1643,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private addGroundZone(zone: Omit<GroundZone, 'visual' | 'nextTickMs'>, stroke: number): void {
+    const visualRadius = Math.min(zone.radius, Math.max(this.scale.width, this.scale.height) * 0.85);
     const visual = this.add
-      .circle(zone.x, zone.y, zone.radius, zone.color, 0.22)
+      .circle(zone.x, zone.y, visualRadius, zone.color, 0.22)
       .setStrokeStyle(2.5, stroke, 0.85)
       .setDepth(3);
     this.groundZones.push({ ...zone, visual, nextTickMs: this.elapsedMs });
@@ -1867,7 +1868,8 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'genjutsu_pale_moon': {
-        const radius = isFinal ? 720 : 260 + lvl * 14;
+        const screenRadius = Math.ceil(Math.hypot(this.scale.width, this.scale.height) * 0.65);
+        const radius = isFinal ? Math.max(720, screenRadius) : 260 + lvl * 14;
         const freezeMs = isFinal ? 3000 : 2000;
         spawnArtVfx(this, 'art_vfx_summon_circle', 'art_vfx_summon_circle_play', px, py, {
           scale: isFinal ? 3.2 : 2.1,
@@ -1961,7 +1963,7 @@ export class GameScene extends Phaser.Scene {
             {
               x: px,
               y: py,
-              radius: 420,
+              radius: WORLD_SIZE,
               damage: Math.round(dmg * 0.25),
               color: 0x0284c7,
               slowMs: 2600,
