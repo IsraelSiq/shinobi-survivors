@@ -4,6 +4,7 @@ export type SkillSchool =
   | 'genjutsu'
   | 'ninjutsu'
   | 'fusao'
+  | 'fusao_tripla'
   | 'passiva'
   | 'ocular'
   | 'invocacao'
@@ -34,6 +35,27 @@ export type FusionSkillId =
   | 'fusion_blast'
   | 'fusion_electric_typhoon';
 
+export type AnbuSkillId =
+  | 'taijutsu_meteor_heel'
+  | 'genjutsu_pale_moon'
+  | 'fire_solar_crown'
+  | 'water_leviathan'
+  | 'earth_avalanche'
+  | 'lightning_judgment'
+  | 'wind_thousand_cuts';
+
+export type TripleFusionSkillId =
+  | 'triple_dust'
+  | 'triple_glacial_cyclone'
+  | 'triple_tectonic_eruption'
+  | 'triple_seismic_meteor'
+  | 'triple_phoenix_bolt'
+  | 'triple_boiling_tempest'
+  | 'triple_scalding_mist'
+  | 'triple_frozen_forest'
+  | 'triple_storm_swamp'
+  | 'triple_iron_tempest';
+
 export type SkillId =
   | 'kunai'
   | 'taijutsu_kick'
@@ -44,7 +66,9 @@ export type SkillId =
   | 'ninjutsu_earth_spikes'
   | 'ninjutsu_lightning'
   | 'ninjutsu_wind_blade'
+  | AnbuSkillId
   | FusionSkillId
+  | TripleFusionSkillId
   | 'passive_vitality'
   | 'passive_shadow_step'
   | 'passive_magnet'
