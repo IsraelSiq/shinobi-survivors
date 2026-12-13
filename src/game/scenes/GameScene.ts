@@ -90,6 +90,7 @@ interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
   knockback: number;
   slowMs: number;
   freezeMs?: number;
+  fromUltimate?: boolean;
   expiresAt: number;
   hitIds: Set<number>;
 }
@@ -1864,6 +1865,7 @@ export class GameScene extends Phaser.Scene {
         proj.explosionRadius = 0;
         proj.knockback = 120;
         proj.slowMs = 0;
+        proj.fromUltimate = true;
         proj.expiresAt = this.elapsedMs + 1400;
         proj.hitIds = new Set();
         const speed = 420 + (i % 6) * 40;
@@ -2448,7 +2450,7 @@ export class GameScene extends Phaser.Scene {
             : proj.kind === 'plasma_bolt'
               ? 0xe879f9
               : 0xf8fafc;
-    this.damageEnemy(enemy, proj.damage, hitColor, true);
+    this.damageEnemy(enemy, proj.damage, hitColor, true, true, !proj.fromUltimate);
     proj.pierceLeft -= 1;
     if (proj.pierceLeft <= 0) {
       proj.destroy();
@@ -2484,7 +2486,8 @@ export class GameScene extends Phaser.Scene {
     amount: number,
     color: number,
     showNumber: boolean,
-    triggerElementals = true
+    triggerElementals = true,
+    grantUltimateCharge = !this.isFiringUltimate
   ): void {
     if (!enemy.active) return;
 
@@ -2496,7 +2499,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     enemy.hp -= finalAmount;
-    if (!this.isFiringUltimate) {
+    if (grantUltimateCharge && !this.isFiringUltimate) {
       addUltimateChargeFromDamage(this.stats, finalAmount);
     }
     enemy.setTintFill(0xffffff);
@@ -2532,7 +2535,7 @@ export class GameScene extends Phaser.Scene {
       enemy.destroy();
 
       this.stats.kills += 1;
-      if (!this.isFiringUltimate && !wasPillar) {
+      if (grantUltimateCharge && !this.isFiringUltimate && !wasPillar) {
         addUltimateChargeFromKill(this.stats, arch);
       }
       this.spawnXpOrb(ex, ey, arch.xpValue, arch.isBoss || arch.xpValue >= 24);
