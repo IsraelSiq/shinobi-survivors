@@ -694,12 +694,12 @@ export class GameScene extends Phaser.Scene {
         if (!enemy.active) return true;
       }
 
+      if (this.elapsedMs < enemy.knockbackUntil) return true;
+
       if (this.elapsedMs < enemy.stunUntil) {
         enemy.setVelocity(0, 0);
         return true;
       }
-
-      if (this.elapsedMs < enemy.knockbackUntil) return true;
 
       const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
       const slowFactor = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
