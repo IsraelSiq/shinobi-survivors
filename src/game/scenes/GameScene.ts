@@ -2484,8 +2484,14 @@ export class GameScene extends Phaser.Scene {
       if (opts.slowMs) {
         enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + opts.slowMs);
       }
-      if (opts.burn) {
-        enemy.burnUntil = Math.max(enemy.burnUntil, this.elapsedMs + 3000);
+      if (opts.burn && !enemy.isEventPillar) {
+        enemy.status.apply('burn', this.elapsedMs, {
+          durationMs: 3000,
+          resistance: {
+            isBoss: enemy.archetype.isBoss,
+            isElite: enemy.archetype.id === 'samurai',
+          },
+        });
       }
       if (opts.knockback && !enemy.archetype.isBoss && !enemy.isEventPillar) {
         const ang = Phaser.Math.Angle.Between(x, y, enemy.x, enemy.y);
@@ -3355,8 +3361,14 @@ export class GameScene extends Phaser.Scene {
           enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 1500);
         } else if (ult.element === 'agua') {
           enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 2500);
-        } else if (ult.element === 'fogo') {
-          enemy.burnUntil = this.elapsedMs + 4000;
+        } else if (ult.element === 'fogo' && !enemy.isEventPillar) {
+          enemy.status.apply('burn', this.elapsedMs, {
+            durationMs: 4000,
+            resistance: {
+              isBoss: enemy.archetype.isBoss,
+              isElite: enemy.archetype.id === 'samurai',
+            },
+          });
         }
         this.damageEnemy(enemy, baseDmg, ult.color, true, false);
         return true;
