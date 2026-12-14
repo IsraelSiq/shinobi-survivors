@@ -65,7 +65,7 @@ export const STATUS_EFFECT_SPECS: Record<StatusEffectId, StatusEffectSpec> = {
     defaultDurationMs: 3200,
     tickIntervalMs: 500,
     baseIntensity: 5,
-    refreshMode: 'refresh',
+    refreshMode: 'max',
     blockedOnBoss: false,
     isCrowdControl: false,
     color: 0xf97316,
