@@ -1,62 +1,66 @@
 # Shinobi Survivors
 
-Jogo *survivor-like* (*bullet heaven*) de temática shinobi para navegador, feito com TypeScript, Phaser 3 e Vite, com testes em Vitest.
+Jogo *survivor-like* (*bullet heaven*) de temática shinobi 100% original para navegador, feito com TypeScript, Phaser 3 e Vite, com testes em Vitest.
 
 ## Controles
 
 - **Mover:** `WASD`, setas ou arraste na tela para usar o joystick virtual (toque ou mouse).
 - **Esquivar com uma bomba de fumaça:** `Espaço`, `Shift` ou botão **Esquiva** no canto inferior direito.
+- **Ativar Ultimate carregada:** tecla `Q` ou botão **Ultimate** quando a barra atingir 100%.
 - **Escolher um card de melhoria ou especial:** clique ou toque no card, ou use `1` a `3` conforme as opções exibidas.
-- **Escolher um elemento:** clique ou toque na opção, ou use `1` a `5` conforme as opções exibidas.
 - **Recusar um Pergaminho Selado:** botão **Recusar** ou tecla `R` na tela de Cards Especiais.
 
-## MVP — sobrevivência e combate
+## Sobrevivência, Conjuração e Dificuldade Progressiva
 
-Cada partida começa com a **Kunai Veloz**, que mira e dispara automaticamente. Sobreviva a grupos de inimigos e ao Oni Chefe, colete orbes de XP e escolha melhorias ao subir de nível. Ao fim da partida, os recordes de tempo, abates e nível, além do total de partidas, são salvos no `localStorage` do navegador (exceto no modo de depuração).
+Cada partida começa com a **Kunai Veloz**, que mira e dispara automaticamente. Ao fim da partida, os recordes de tempo, abates e nível, além do total de partidas, são salvos no `localStorage` do navegador sob a chave `shinobi_survivors_save_v1` (exceto no modo de depuração).
 
-## Fase 2 — patentes, elementos e jutsus
+- **Sistema de conjuração (`src/game/casting.ts`):** habilidades possuem tempos separados de **conjuração**, **cooldown** e **recuperação**, com arco visual de selo ao redor do shinobi e interrupções seletivas (esquiva, controle e dano interrompem apenas habilidades vulneráveis; Ultimate e ataques básicos sob dano leve são protegidos). O card passivo **Selos Rápidos** reduz o tempo de conjuração com piso mínimo (nunca instantâneo e sem alterar cooldown).
+- **Dificuldade progressiva (`src/game/difficulty.ts`):** 10 tiers no HUD (`DIF 1 • Patrulha` → `DIF 10 • Apocalipse`) escalam vida, dano, velocidade, defesa, orçamento de onda e densidade de inimigos.
 
-O nível do personagem determina a patente, que aumenta o número de espaços para equipar jutsus. Em Genin, Jounin e Kage, você escolhe um elemento que ainda não possui.
+## Patentes, Descoberta Elemental, Passivas Temporárias e Fusões
 
-| Patente | Nível do personagem | Espaços para jutsus | Escolha de elemento |
+O nível do personagem determina a patente e o limite de slots de jutsus. Em **Genin**, **Jounin** e **Kage**, o shinobi realiza uma **descoberta natural automática de afinidade elemental** (sorteio determinístico seedado por run entre os 5 elementos básicos: **Fogo**, **Água**, **Terra**, **Raio** e **Vento** — sem escolha livre).
+
+| Patente | Nível do personagem | Espaços para jutsus | Descoberta elemental |
 | --- | ---: | ---: | --- |
 | Aprendiz | 1 | 1 | — |
-| Genin | 8 | 2 | Sim |
+| Genin | 8 | 2 | 1º elemento (automático) |
 | Chunin | 15 | 4 | — |
-| Jounin | 25 | 5 | Sim |
-| Anbu | 45 | 6 | — |
-| Kage | 60 | 7 | Sim |
+| Jounin | 25 | 5 | 2º elemento + Fusões Duplas |
+| Anbu | 45 | 6 | Técnicas Anbu + bônus em Fusões Duplas |
+| Kage | 80 | 7 (7º exclusivo para Fusão Tripla) | 3º elemento + Fusão Tripla (máx. 1 por run) |
 
-Cada elemento concede um efeito passivo e permite que seu jutsu apareça entre as opções de melhoria, sujeito à disponibilidade de espaço:
+### Status Centralizados e Passivas Temporárias (`src/game/status.ts` e `src/game/passives.ts`)
 
-| Elemento | Passiva | Jutsu |
+As passivas elementais e de escola são **ativadas temporariamente ao usar habilidades compatíveis** (com teto de acúmulos, renovação controlada e resistências/imunidades para chefes). Habilidades de fusão disparam simultaneamente as passivas dos elementos de origem sem liberar um 3º elemento antecipado.
+
+| Origem | Passiva temporária | Jutsu inicial |
 | --- | --- | --- |
-| Fogo | **Queimadura** — dano contínuo em inimigos incendiados | Bola de Fogo |
-| Água | **Fluxo Vital** — regeneração de HP e recarga mais rápida da esquiva | Onda Torrencial |
-| Terra | **Pele de Rocha** — redução de dano recebido e escudo recarregável | Estacas de Rocha |
-| Raio | **Sobrecarga** — recarga mais rápida dos jutsus e chance de atordoar | Raio em Cadeia |
-| Vento | **Corte Aéreo** — mais velocidade, alcance e perfuração da kunai | Lâmina de Vento |
+| **Fogo** | **Queimadura** — DoT empilhável nos inimigos atingidos | Bola de Fogo |
+| **Água** | **Fluxo Vital** — regeneração temporária de HP | Onda Torrencial |
+| **Terra** | **Pele de Rocha** — redução temporária de dano recebido | Estacas de Rocha |
+| **Raio** | **Eletrificação** — propagação elétrica limitada entre inimigos próximos | Raio em Cadeia |
+| **Vento** | **Mobilidade Aérea** — bônus temporário de velocidade e esquiva | Lâmina de Vento |
+| **Gelo** *(fusão Água + Vento)* | **Congelamento** — lentidão empilhável com chance de congelar (não é 6º elemento) | Fusão: Gelo |
+| **Genjutsu** *(escola)* | **Confusão** — desorienta temporariamente inimigos comuns | Domínio da Névoa |
+| **Taijutsu** *(escola)* | **Guarda Física** — resistência física temporária | Chute Furacão |
 
-Sem exigir elemento, **Chute Furacão** empurra inimigos próximos, **Domínio da Névoa** causa dano e lentidão em uma aura, e **Clone das Sombras** dispara kunais extras. **Corpo de Aço** aumenta o HP máximo, **Passo das Sombras** melhora a velocidade e a recarga da esquiva, e **Ímã de Chakra** amplia o raio de coleta de XP. Essas três passivas e a Kunai Veloz não ocupam espaços de jutsu. O nível de um card é separado do nível do personagem e tem limite de 10.
+Sem exigir elemento, **Chute Furacão**, **Domínio da Névoa** e **Clone das Sombras** (que dispara shurikens giratórios) compõem as escolas neutras. **Corpo de Aço**, **Passo das Sombras**, **Ímã de Chakra** e **Selos Rápidos** não ocupam espaços de jutsu. O nível de cada card vai até **10**.
 
-## Fase 3 — eventos dinâmicos e Cards Especiais
+## Inimigos, Introdução Gradual, Orçamento de Spawn e Chefes
 
-Durante a partida, cinco tipos de evento propõem objetivos com tempo limitado:
+- **4 novos arquétipos + shinobis básicos (`src/game/enemies.ts`):** além de Ronin, Kunoichi e Samurai, o jogo conta com **Arqueiro Shinobi** (mantém distância ideal e dispara flechas telegrafadas), **Monge de Pedra** (tanque lento com impacto curto telegrafado), **Espectro** (emboscada com fase/teleporte curto) e **Corvo Espião** (aplica marca temporária no jogador que acelera inimigos próximos), integrados com spritesheets Anime 2D HD `_full` e fallback seguro.
+- **Introdução gradual em 6 etapas e orçamento de spawn (`src/game/spawner.ts`):** os arquétipos entram progressivamente (`0s` Shinobis básicos → `45s` Arqueiro → `90s` Monge → `135s` Espectro → `180s` Corvo → `225s` formações combinadas), respeitando custos configuráveis por arquétipo e tetos simultâneos/por onda para evitar spam injusto.
+- **Chefes em 4 etapas (`src/game/bosses.ts`):** **Oni Samurai** e **Mestre do Genjutsu** possuem 4 ataques especiais cada seguindo o ciclo **Preparação → Telegraph com geometria exata → Execução → Recuperação com janela de vulnerabilidade** (`+30%` a `+45%` de dano recebido).
 
-| Evento | Objetivo |
-| --- | --- |
-| Círculo de Abates | Derrotar 10 inimigos dentro do círculo. |
-| Pilares de Selo | Destruir os três pilares. |
-| Captura do Cão Ninja | Alcançar o cão em fuga. |
-| Gato da Vovó Kunoichi | Alcançar o gato em fuga. |
-| Renegado de Capa Escura | Derrotar o renegado. |
+## Eventos Dinâmicos e Cards Especiais
 
-Concluir um evento deixa um **Pergaminho Selado** na arena. Ao coletá-lo, você pode escolher um de até três **Cards Especiais**, quando houver opções disponíveis, ou recusar o pergaminho para recuperar até 30 HP. Esses cards não ocupam espaços de jutsu. O primeiro nível de cada card especial só pode ser obtido pelo pergaminho; depois, a habilidade também pode aparecer nas melhorias ao subir de nível.
+Durante a partida, cinco eventos propõem objetivos com tempo limitado: **Círculo de Abates**, **Pilares de Selo**, **Captura do Cão Ninja**, **Gato da Vovó Kunoichi** e **Renegado de Capa Escura**. Concluir um evento derruba um **Pergaminho Selado** com até três **Cards Especiais** (ou recusa para recuperar até 30 HP):
 
-- **Especial:** Tronco Explosivo, que deixa um tronco com selo explosivo ao esquivar.
-- **Invocações:** Pacto do Sapo e Pacto da Serpente. Ao chegar ao nível 10 do pacto, o **Modo Sábio** correspondente é ativado.
-- **Jutsus Proibidos:** Portões Internos aumenta dano e velocidade ao custo de HP atual; Selo do Ceifador reduz o HP máximo e produz uma onda periódica que pode executar inimigos com pouca vida.
-- **Poderes Oculares:** o **Olho Carmesim** torna-se elegível ao sobreviver a um golpe com 25% de HP ou menos; o **Olho da Névoa**, após 25 segundos seguidos sem sofrer dano; e o **Olho Astral**, após concluir dois eventos ou atingir o nível 25. Cumprir a condição não garante o card: a chance de aparecer um ocular elegível no pergaminho começa em 14% e aumenta a cada sorteio ocular sem sucesso, até 35%.
+- **Especial:** Tronco Explosivo (deixa um tronco com selo explosivo ao esquivar).
+- **Invocações:** Pacto do Sapo e Pacto da Serpente (ativam o **Modo Sábio** no nível 10).
+- **Jutsus Proibidos:** Portões Internos e Selo do Ceifador.
+- **Poderes Oculares:** Olho Carmesim, Olho da Névoa e Olho Astral (elegíveis por condições raras na run, com chance progressiva de 14% até 35%).
 
 ## Como rodar localmente
 
@@ -69,12 +73,10 @@ Abra [`http://localhost:5173`](http://localhost:5173). A CI usa Node.js 20.
 
 ### Parâmetros de URL
 
-- [`?seed=123`](http://localhost:5173/?seed=123) fixa a semente do gerador usado em sorteios como os de eventos e cards. Isso não torna toda a partida determinística.
-- [`?debug=1`](http://localhost:5173/?debug=1) exibe informações de depuração e habilita, durante a partida, `L` para subir um nível, `E` para iniciar um evento (se nenhum estiver ativo) e `I` para alternar a invulnerabilidade. Partidas nesse modo não atualizam os recordes nem o total de partidas.
+- [`?seed=123`](http://localhost:5173/?seed=123) fixa a semente do gerador usado em sorteios (descoberta elemental, eventos, cards e ondas).
+- [`?debug=1`](http://localhost:5173/?debug=1) habilita atalhos de depuração: `L` (+1 nível), `E` (evento), `I` (invulnerabilidade), `U` (carrega Ultimate), `F` (prepara Jounin + Fusão Dupla), `K` (prepara Kage Nv. 80 + Fusão Tripla), `B` (invoca Chefe) e `N` (invoca Arqueiro, Monge, Espectro e Corvo). Partidas nesse modo não gravam recordes.
 
 ## Testes, build e CI
-
-Após instalar as dependências com `npm ci`:
 
 ```bash
 npm run typecheck
@@ -84,9 +86,9 @@ npm run build
 
 O build é gerado em `dist/`. Para servi-lo localmente, execute `npm run preview` e abra [`http://localhost:4173`](http://localhost:4173).
 
-O [workflow de CI](.github/workflows/ci.yml) executa a instalação pelo lockfile, a checagem de tipos, os testes Vitest e o build em pull requests e em pushes para `main`.
+O [workflow de CI](.github/workflows/ci.yml) executa `npm ci`, checagem de tipos, testes Vitest e build em pull requests e pushes para `main`.
 
 ## Documentação
 
-- [Especificações em `docs/spec/`](docs/spec/README.md): [catálogo de jutsus](docs/spec/catalogo-jutsus.md), [eventos dinâmicos](docs/spec/eventos-dinamicos.md) e [Cards Especiais](docs/spec/cards-especiais.md). As specs também contêm propostas e decisões em aberto; não são uma lista de tudo o que já está implementado.
-- [GDD de Patentes e Elementos](docs/gdd-patentes-elementos.md) e [ADR da stack inicial](docs/adr/0001-stack-inicial.md).
+- [Especificações em `docs/spec/`](docs/spec/README.md): [catálogo de jutsus](docs/spec/catalogo-jutsus.md), [eventos dinâmicos](docs/spec/eventos-dinamicos.md) e [Cards Especiais](docs/spec/cards-especiais.md).
+- [GDD de Patentes e Elementos](docs/gdd-patentes-elementos.md), [Direção de Arte](docs/art-direction.md), [Animações de Inimigos](docs/art-enemies.md), [Backlog](docs/backlog.md) e [ADR da stack inicial](docs/adr/0001-stack-inicial.md).

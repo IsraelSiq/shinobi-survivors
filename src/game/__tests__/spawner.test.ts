@@ -81,6 +81,23 @@ describe('Fase 5 — Introdução Gradual e Orçamento de Spawn (spawner.ts)', (
     expect(seen.has('stone_fist_monk')).toBe(true);
     expect(seen.has('ghost')).toBe(true);
     expect(seen.has('crow')).toBe(true);
+
+    // Multi-unit waves never consist solely of specialists
+    const rngNoAllSpec = createSeededRng(4001);
+    for (let i = 0; i < 60; i++) {
+      const plan = planWaveSpawns({
+        elapsedSec: 240,
+        difficulty: diff6,
+        activeCount: 10,
+        activeByCategory: {},
+        rng: rngNoAllSpec,
+        budgetOverride: 5,
+      });
+      if (plan.spawns.length >= 2) {
+        const hasBasic = plan.spawns.some((id) => SPAWN_ARCHETYPE_SPECS[id].category === 'basic');
+        expect(hasBasic).toBe(true);
+      }
+    }
   });
 
   it('respeita rigorosamente o orçamento de spawn (custo total <= budgetTotal)', () => {
@@ -109,6 +126,12 @@ describe('Fase 5 — Introdução Gradual e Orçamento de Spawn (spawner.ts)', (
   });
 
   it('impõe tetos simultâneos e por onda para ranged, tank, ambusher e support', () => {
+    // At debut tier, each specialist starts at its exact base simultaneous cap
+    expect(getCategorySimultaneousCap('ranged', 2)).toBe(2);
+    expect(getCategorySimultaneousCap('tank', 3)).toBe(1);
+    expect(getCategorySimultaneousCap('ambusher', 4)).toBe(1);
+    expect(getCategorySimultaneousCap('support', 5)).toBe(1);
+
     const diff = computeDifficultyState(240, 35);
     const rangedCap = getCategorySimultaneousCap('ranged', diff.tier);
     const tankCap = getCategorySimultaneousCap('tank', diff.tier);
