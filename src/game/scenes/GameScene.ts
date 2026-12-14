@@ -4139,7 +4139,7 @@ export class GameScene extends Phaser.Scene {
           return true;
         });
         const targets = selectElectrifyChainTargets(enemy.x, enemy.y, originUid, candidates);
-        const arcDmg = Math.max(3, Math.round(finalAmount * ELECTRIFY_CHAIN_DAMAGE_RATIO));
+        const arcDmg = Math.max(3, Math.round(amount * ELECTRIFY_CHAIN_DAMAGE_RATIO));
         for (const t of targets) {
           const arc = this.add.graphics().setDepth(17);
           arc.lineStyle(2, 0x38bdf8, 0.9);
