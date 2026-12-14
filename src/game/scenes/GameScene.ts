@@ -1396,6 +1396,7 @@ export class GameScene extends Phaser.Scene {
         pillar.nextPoisonTickMs = 0;
         pillar.knockbackUntil = 0;
         pillar.hitFlashUntil = 0;
+        pillar.status = new StatusContainer();
         pillar.isEventPillar = true;
         pillar.setImmovable(true);
         pillar.setCircle(18, pillar.width / 2 - 18, pillar.height / 2 - 18);
