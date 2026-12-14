@@ -1,5 +1,3 @@
-import type { BossArchetypeId, BossAttackId } from './types';
-
 export interface DifficultyState {
   /** Progressive difficulty tier (1..10). */
   tier: number;
@@ -90,114 +88,8 @@ export function applyEnemyDefense(rawDamage: number, defense: number): number {
   return Math.max(1, Math.round(rawDamage * (1 - clamped)));
 }
 
-export interface BossAttackSpec {
-  id: BossAttackId;
-  bossId: BossArchetypeId;
-  name: string;
-  telegraphMs: number;
-  cooldownMs: number;
-  damageMultiplier: number;
-  accentColor: number;
-  accentHex: string;
-}
-
-export const BOSS_SPECIAL_ATTACKS: Record<BossArchetypeId, readonly BossAttackSpec[]> = {
-  oni_boss: [
-    {
-      id: 'oni_crimson_dash',
-      bossId: 'oni_boss',
-      name: 'Investida Carmesim',
-      telegraphMs: 650,
-      cooldownMs: 3600,
-      damageMultiplier: 1.25,
-      accentColor: 0xef4444,
-      accentHex: '#ef4444',
-    },
-    {
-      id: 'oni_seismic_slam',
-      bossId: 'oni_boss',
-      name: 'Impacto Sísmico',
-      telegraphMs: 850,
-      cooldownMs: 4000,
-      damageMultiplier: 1.35,
-      accentColor: 0xf97316,
-      accentHex: '#f97316',
-    },
-    {
-      id: 'oni_blade_fan',
-      bossId: 'oni_boss',
-      name: 'Leque de Lâminas',
-      telegraphMs: 600,
-      cooldownMs: 3400,
-      damageMultiplier: 0.9,
-      accentColor: 0xfbbf24,
-      accentHex: '#fbbf24',
-    },
-    {
-      id: 'oni_war_call',
-      bossId: 'oni_boss',
-      name: 'Grito de Guerra',
-      telegraphMs: 800,
-      cooldownMs: 4800,
-      damageMultiplier: 1.15,
-      accentColor: 0xdc2626,
-      accentHex: '#dc2626',
-    },
-  ],
-  rogue_cloak: [
-    {
-      id: 'genjutsu_orb_barrage',
-      bossId: 'rogue_cloak',
-      name: 'Barragem Ilusória',
-      telegraphMs: 600,
-      cooldownMs: 3300,
-      damageMultiplier: 0.85,
-      accentColor: 0xa855f7,
-      accentHex: '#a855f7',
-    },
-    {
-      id: 'genjutsu_nightmare_zones',
-      bossId: 'rogue_cloak',
-      name: 'Zonas de Pesadelo',
-      telegraphMs: 900,
-      cooldownMs: 3900,
-      damageMultiplier: 1.25,
-      accentColor: 0xc084fc,
-      accentHex: '#c084fc',
-    },
-    {
-      id: 'genjutsu_shadow_blink',
-      bossId: 'rogue_cloak',
-      name: 'Teleporte Sombrio',
-      telegraphMs: 700,
-      cooldownMs: 3700,
-      damageMultiplier: 1.15,
-      accentColor: 0xe11d48,
-      accentHex: '#e11d48',
-    },
-    {
-      id: 'genjutsu_mirror_beam',
-      bossId: 'rogue_cloak',
-      name: 'Espelho Carmesim',
-      telegraphMs: 850,
-      cooldownMs: 4200,
-      damageMultiplier: 1.2,
-      accentColor: 0xf43f5e,
-      accentHex: '#f43f5e',
-    },
-  ],
-};
-
-export function pickNextBossAttack(
-  bossId: BossArchetypeId,
-  lastAttackId: BossAttackId | null,
-  rng: () => number = Math.random
-): BossAttackSpec {
-  const list = BOSS_SPECIAL_ATTACKS[bossId];
-  const candidates =
-    lastAttackId && list.length > 1
-      ? list.filter((a) => a.id !== lastAttackId)
-      : list;
-  const idx = Math.floor(rng() * candidates.length) % candidates.length;
-  return candidates[idx];
-}
+export {
+  BOSS_SPECIAL_ATTACKS,
+  pickNextBossAttack,
+  type BossAttackSpec,
+} from './bosses';
