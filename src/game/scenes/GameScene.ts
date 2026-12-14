@@ -6,9 +6,20 @@ import {
   getElementIconFrame,
   getSkillIconFrame,
   playAnimSafe,
+  resolveBossArt,
   resolveTextureKey,
   spawnArtVfx,
+  type ResolvedBossArt,
 } from '../art';
+import {
+  BossStateMachine,
+  isPointInCircle,
+  isPointInCone,
+  isPointInCrossBeams,
+  isPointInRing,
+  type BossAimSnapshot,
+  type BossAttackSpec,
+} from '../bosses';
 import {
   CastController,
   type CastCompletion,
@@ -30,6 +41,7 @@ import {
   PLAYER_BASE,
   RANK_BY_ID,
   SKILL_BY_ID,
+  SKILL_DEFINITIONS,
   TRIPLE_FUSION_SKILL_IDS,
   WORLD_SIZE,
 } from '../config';
@@ -43,14 +55,11 @@ import {
 import {
   applyEnemyDefense,
   computeDifficultyState,
-  pickNextBossAttack,
 } from '../difficulty';
 import { loadSaveData, recordRunResult } from '../storage';
 import { registerGameTextures } from '../textures';
 import type {
   AnbuSkillId,
-  BossArchetypeId,
-  BossAttackId,
   DynamicEventId,
   ElementDefinition,
   EnemyArchetype,
@@ -122,8 +131,10 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   status: StatusContainer;
   paleMoonUntilMs?: number;
   paleMoonAccumDmg?: number;
-  nextBossAttackMs?: number;
-  lastBossAttackId?: BossAttackId | null;
+  bossMachine?: BossStateMachine;
+  bossArt?: ResolvedBossArt;
+  bossPhaseGraphics?: Phaser.GameObjects.Graphics | null;
+  bossPhaseLabel?: Phaser.GameObjects.Text | null;
   bossDashUntilMs?: number;
   bossDashVx?: number;
   bossDashVy?: number;
@@ -136,18 +147,6 @@ interface EnemyProjectileEntity extends Phaser.Physics.Arcade.Sprite {
   damage: number;
   slowMs?: number;
   expiresAt: number;
-}
-
-interface PendingBossTelegraph {
-  boss: EnemyEntity;
-  attackId: BossAttackId;
-  executeAtMs: number;
-  visuals: Phaser.GameObjects.GameObject[];
-  targetX: number;
-  targetY: number;
-  angle: number;
-  extraPoints?: Array<{ x: number; y: number }>;
-  damage: number;
 }
 
 interface ProjectileEntity extends Phaser.Physics.Arcade.Sprite {
@@ -202,7 +201,6 @@ export class GameScene extends Phaser.Scene {
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemyProjectiles!: Phaser.Physics.Arcade.Group;
   private pickups!: Phaser.Physics.Arcade.Group;
-  private bossTelegraphs: PendingBossTelegraph[] = [];
   private bossSpawnCount = 0;
   private playerSlowUntilMs = 0;
 
@@ -892,16 +890,14 @@ export class GameScene extends Phaser.Scene {
 
   private clearEntities(): void {
     this.clearActiveEvent();
+    this.enemies.children.each((obj) => {
+      this.clearBossPhaseVisuals(obj as EnemyEntity);
+      return true;
+    });
     this.enemies.clear(true, true);
     this.projectiles.clear(true, true);
     this.enemyProjectiles.clear(true, true);
     this.pickups.clear(true, true);
-    for (const tg of this.bossTelegraphs) {
-      for (const v of tg.visuals) {
-        if (v.active) v.destroy();
-      }
-    }
-    this.bossTelegraphs = [];
     for (const clone of this.cloneSprites) {
       clone.destroy();
     }
@@ -992,7 +988,6 @@ export class GameScene extends Phaser.Scene {
     this.updateSpawning();
     this.updateDynamicEvents(dt);
     this.updateEnemies();
-    this.updateBossTelegraphs();
     this.updateEnemyProjectiles();
     this.updateSkills();
     this.updateProjectiles();
@@ -1072,17 +1067,37 @@ export class GameScene extends Phaser.Scene {
         if (this.skills[sig] < 5) this.skills[sig] = 5;
       }
       // Guarantee at least one Dual Fusion matching 2 of the chosen elements is Lv.5+
-      const hasReadyDual = FUSION_SKILL_IDS.some((fid) => {
-        if (this.skills[fid] < 5) return false;
-        const req = SKILL_BY_ID[fid].requiredElements;
-        return !!req && req.every((e) => this.stats.elements.includes(e));
-      });
-      if (!hasReadyDual) {
+      let activeDualId: FusionSkillId | null =
+        FUSION_SKILL_IDS.find((fid) => {
+          if (this.skills[fid] < 5) return false;
+          const req = SKILL_BY_ID[fid].requiredElements;
+          return !!req && req.every((e) => this.stats.elements.includes(e));
+        }) ?? null;
+      if (!activeDualId) {
         const matchingDual = FUSION_SKILL_IDS.find((fid) => {
           const req = SKILL_BY_ID[fid].requiredElements;
           return !!req && req.every((e) => this.stats.elements.includes(e));
         });
-        if (matchingDual) this.skills[matchingDual] = 5;
+        if (matchingDual) {
+          this.skills[matchingDual] = 5;
+          activeDualId = matchingDual;
+        }
+      }
+      // Trim non-essential slotted skills so Kage always has slot 7 free (<= 6/7) for Triple Fusion
+      const keepSkills = new Set<string>(this.stats.elements.map((el) => ELEMENT_BY_ID[el].signatureSkill));
+      if (activeDualId) keepSkills.add(activeDualId);
+      for (const tf of TRIPLE_FUSION_SKILL_IDS) {
+        if (this.skills[tf] > 0) keepSkills.add(tf);
+      }
+      const maxSlotsForDebug = hasAnyTripleFusion(this.skills)
+        ? getMaxJutsuSlots(this.stats.rank)
+        : getMaxJutsuSlots(this.stats.rank) - 1;
+      for (const def of SKILL_DEFINITIONS) {
+        if (countActiveJutsus(this.skills) <= maxSlotsForDebug) break;
+        if (!def.consumesJutsuSlot || keepSkills.has(def.id)) continue;
+        if (this.skills[def.id] > 0) {
+          this.skills[def.id] = 0;
+        }
       }
       if (!hasAnyTripleFusion(this.skills)) {
         this.pendingGuaranteedTriple = true;
@@ -1549,8 +1564,16 @@ export class GameScene extends Phaser.Scene {
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 40, WORLD_SIZE - 40);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * spawnDist, 40, WORLD_SIZE - 40);
 
+    const bossArt =
+      archetype.isBoss && (archetype.id === 'oni_boss' || archetype.id === 'rogue_cloak')
+        ? resolveBossArt(this, archetype.id, archetype.textureKey)
+        : null;
     const artSpec = ENEMY_ART_MAP[archetype.id];
-    const texKey = artSpec ? resolveTextureKey(this, artSpec.texture, archetype.textureKey) : archetype.textureKey;
+    const texKey = bossArt
+      ? bossArt.texture
+      : artSpec
+        ? resolveTextureKey(this, artSpec.texture, archetype.textureKey)
+        : archetype.textureKey;
     const enemy = this.enemies.create(x, y, texKey) as EnemyEntity;
     enemy.setDepth(archetype.isBoss ? 9 : 7);
     enemy.setData('uid', this.nextEnemyUid++);
@@ -1570,20 +1593,28 @@ export class GameScene extends Phaser.Scene {
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
     enemy.status = new StatusContainer();
-    if (archetype.isBoss) {
-      enemy.nextBossAttackMs = this.elapsedMs + 2400;
-      enemy.lastBossAttackId = null;
+    if (archetype.isBoss && (archetype.id === 'oni_boss' || archetype.id === 'rogue_cloak')) {
+      enemy.bossMachine = new BossStateMachine(archetype.id, this.elapsedMs + 2200);
+      enemy.bossArt = bossArt ?? undefined;
+      enemy.bossPhaseGraphics = null;
+      enemy.bossPhaseLabel = null;
       enemy.bossDashUntilMs = 0;
       enemy.bossArmorBuffUntilMs = 0;
     }
-    if (artSpec && texKey === artSpec.texture) {
+    const usesArtSheet =
+      (bossArt && texKey !== archetype.textureKey) ||
+      (!bossArt && artSpec && texKey === artSpec.texture);
+    if (usesArtSheet) {
+      const originX = bossArt ? bossArt.originX : artSpec.originX;
+      const originY = bossArt ? bossArt.originY : artSpec.originY;
+      const idleAnim = bossArt ? bossArt.idleAnim : artSpec.anim;
       enemy.setScale(0.5);
-      enemy.setOrigin(artSpec.originX, artSpec.originY);
-      playAnimSafe(enemy, artSpec.anim);
+      enemy.setOrigin(originX, originY);
+      playAnimSafe(enemy, idleAnim);
       const logicalW = enemy.width / 2;
       const logicalH = enemy.height / 2;
       const offsetX = logicalW / 2 - archetype.radius;
-      const offsetY = Math.max(0, Math.round(logicalH * artSpec.originY) - archetype.radius * 1.4);
+      const offsetY = Math.max(0, Math.round(logicalH * originY) - archetype.radius * 1.4);
       enemy.setCircle(archetype.radius * 2, offsetX * 2, offsetY * 2);
     } else {
       enemy.setCircle(
@@ -1639,6 +1670,11 @@ export class GameScene extends Phaser.Scene {
         return true;
       }
 
+      if (enemy.bossMachine) {
+        this.updateBossLifecycle(enemy);
+        if (!enemy.active) return true;
+      }
+
       if (enemy.archetype.isBoss && enemy.bossDashUntilMs && this.elapsedMs < enemy.bossDashUntilMs) {
         enemy.setVelocity(enemy.bossDashVx ?? 0, enemy.bossDashVy ?? 0);
         return true;
@@ -1654,183 +1690,324 @@ export class GameScene extends Phaser.Scene {
       }
       const legacySlow = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
       const statusMove = enemy.status.getMoveSpeedMultiplier(this.elapsedMs);
+      const bossPhaseMove = enemy.bossMachine
+        ? enemy.bossMachine.getMoveSpeedMultiplier(this.elapsedMs)
+        : 1;
       const baseSpeed = enemy.scaledSpeed || enemy.archetype.speed;
-      const speed = baseSpeed * Math.min(legacySlow, statusMove);
+      const speed = baseSpeed * Math.min(legacySlow, statusMove) * bossPhaseMove;
       enemy.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       enemy.setFlipX(this.player.x < enemy.x);
-
-      if (
-        enemy.archetype.isBoss &&
-        (enemy.archetype.id === 'oni_boss' || enemy.archetype.id === 'rogue_cloak') &&
-        this.elapsedMs >= (enemy.nextBossAttackMs ?? 0)
-      ) {
-        this.scheduleBossSpecialAttack(enemy, enemy.archetype.id);
-      }
       return true;
     });
   }
 
-  private scheduleBossSpecialAttack(boss: EnemyEntity, bossId: BossArchetypeId): void {
-    const spec = pickNextBossAttack(bossId, boss.lastBossAttackId ?? null, this.rng);
-    boss.lastBossAttackId = spec.id;
+  private clearBossPhaseVisuals(boss: EnemyEntity): void {
+    if (boss.bossPhaseGraphics && boss.bossPhaseGraphics.active) {
+      boss.bossPhaseGraphics.destroy();
+    }
+    boss.bossPhaseGraphics = null;
+    if (boss.bossPhaseLabel && boss.bossPhaseLabel.active) {
+      boss.bossPhaseLabel.destroy();
+    }
+    boss.bossPhaseLabel = null;
+  }
+
+  private updateBossLifecycle(boss: EnemyEntity): void {
+    const machine = boss.bossMachine;
+    if (!machine) return;
+
     const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
-    const cdScale = Math.max(0.68, 1 - (diff.tier - 1) * 0.035);
-    boss.nextBossAttackMs = this.elapsedMs + spec.telegraphMs + Math.round(spec.cooldownMs * cdScale);
+    const events = machine.update(this.elapsedMs, {
+      bossX: boss.x,
+      bossY: boss.y,
+      playerX: this.player.x,
+      playerY: this.player.y,
+      baseDamage: boss.scaledDamage || boss.archetype.damage,
+      difficultyTier: diff.tier,
+      worldSize: WORLD_SIZE,
+      rng: this.rng,
+    });
 
-    const angle = Phaser.Math.Angle.Between(boss.x, boss.y, this.player.x, this.player.y);
-    const dmg = Math.max(10, Math.round((boss.scaledDamage || boss.archetype.damage) * spec.damageMultiplier));
-    const visuals: Phaser.GameObjects.GameObject[] = [];
-    let extraPoints: Array<{ x: number; y: number }> | undefined;
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'prepare_started': {
+          this.clearBossPhaseVisuals(boss);
+          boss.bossPhaseGraphics = this.add.graphics().setDepth(5);
+          boss.bossPhaseLabel = this.add
+            .text(boss.x, boss.y - 58, `PREPARANDO: ${ev.spec.name.toUpperCase()}`, {
+              fontSize: '11px',
+              fontStyle: 'bold',
+              color: ev.spec.accentHex,
+              stroke: '#000000',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5)
+            .setDepth(20);
+          break;
+        }
+        case 'telegraph_started': {
+          this.clearBossPhaseVisuals(boss);
+          boss.bossPhaseGraphics = this.add.graphics().setDepth(5);
+          boss.bossPhaseLabel = this.add
+            .text(boss.x, boss.y - 58, `${ev.spec.name.toUpperCase()}!`, {
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: ev.spec.accentHex,
+              stroke: '#000000',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5)
+            .setDepth(20);
+          break;
+        }
+        case 'execute_triggered': {
+          this.clearBossPhaseVisuals(boss);
+          if (boss.bossArt) {
+            const animKey =
+              ev.spec.animKind === 'special' ? boss.bossArt.specialAnim : boss.bossArt.attackAnim;
+            playAnimSafe(boss, animKey);
+          }
+          this.executeBossAttack(boss, ev.spec, ev.aim);
+          break;
+        }
+        case 'recovery_started': {
+          this.clearBossPhaseVisuals(boss);
+          if (boss.bossArt) {
+            playAnimSafe(boss, boss.bossArt.idleAnim);
+          }
+          const bonusPct = Math.round((ev.vulnerabilityMultiplier - 1) * 100);
+          boss.bossPhaseGraphics = this.add.graphics().setDepth(5);
+          boss.bossPhaseLabel = this.add
+            .text(boss.x, boss.y - 58, `VULNERÁVEL (+${bonusPct}% DANO)`, {
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: '#fde047',
+              stroke: '#000000',
+              strokeThickness: 3,
+            })
+            .setOrigin(0.5)
+            .setDepth(20);
+          break;
+        }
+        case 'cycle_finished': {
+          this.clearBossPhaseVisuals(boss);
+          break;
+        }
+      }
+    }
 
-    const label = this.add
-      .text(boss.x, boss.y - 54, spec.name.toUpperCase(), {
-        fontSize: '12px',
-        fontStyle: 'bold',
-        color: spec.accentHex,
-        stroke: '#000000',
-        strokeThickness: 3,
-      })
-      .setOrigin(0.5)
-      .setDepth(20);
-    visuals.push(label);
+    this.renderBossPhaseVisuals(boss);
+  }
 
-    switch (spec.id) {
-      case 'oni_crimson_dash': {
-        const dashLen = 300;
-        const line = this.add
-          .rectangle(
-            boss.x + Math.cos(angle) * (dashLen / 2),
-            boss.y + Math.sin(angle) * (dashLen / 2),
-            dashLen,
-            34,
-            spec.accentColor,
-            0.25
-          )
-          .setStrokeStyle(2, spec.accentColor, 0.9)
-          .setRotation(angle)
-          .setDepth(5);
-        visuals.push(line);
+  private renderBossPhaseVisuals(boss: EnemyEntity): void {
+    const machine = boss.bossMachine;
+    if (!machine) return;
+    const phase = machine.getPhase();
+    const spec = machine.getCurrentAttack();
+    const g = boss.bossPhaseGraphics;
+    const label = boss.bossPhaseLabel;
+    if (!spec || phase === 'idle' || phase === 'execute') return;
+
+    const progress = machine.getPhaseProgress(this.elapsedMs);
+    if (label && label.active) {
+      label.setPosition(boss.x, boss.y - 58);
+    }
+    if (!g || !g.active) return;
+    g.clear();
+
+    if (phase === 'prepare') {
+      const r = 34 + (1 - progress) * 28;
+      g.lineStyle(2.5, spec.accentColor, 0.45 + progress * 0.45);
+      g.strokeCircle(boss.x, boss.y, r);
+      g.fillStyle(spec.accentColor, 0.1 + progress * 0.12);
+      g.fillCircle(boss.x, boss.y, 26 + progress * 12);
+      return;
+    }
+
+    if (phase === 'recover') {
+      const remaining = 1 - progress;
+      const auraR = 46 + Math.sin(this.elapsedMs * 0.014) * 3;
+      g.fillStyle(0xfacc15, 0.14);
+      g.fillCircle(boss.x, boss.y, auraR);
+      g.lineStyle(3, 0xfde047, 0.9);
+      g.beginPath();
+      g.arc(boss.x, boss.y, auraR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remaining, false);
+      g.strokePath();
+      return;
+    }
+
+    // Telegraph phase: draw exact damage geometry with progress fill
+    const aim = machine.getCurrentAim();
+    if (!aim) return;
+    const fillAlpha = 0.16 + progress * 0.24;
+    const strokeAlpha = 0.75 + progress * 0.25;
+    const geo = spec.geometry;
+
+    switch (spec.pattern) {
+      case 'dash_corridor': {
+        const len = geo.length ?? 300;
+        const halfW = (geo.width ?? 38) / 2;
+        const cos = Math.cos(aim.angle);
+        const sin = Math.sin(aim.angle);
+        const px = -sin * halfW;
+        const py = cos * halfW;
+        const ex = aim.originX + cos * len;
+        const ey = aim.originY + sin * len;
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.lineStyle(2.5, spec.accentColor, strokeAlpha);
+        g.beginPath();
+        g.moveTo(aim.originX + px, aim.originY + py);
+        g.lineTo(ex + px, ey + py);
+        g.lineTo(ex - px, ey - py);
+        g.lineTo(aim.originX - px, aim.originY - py);
+        g.closePath();
+        g.fillPath();
+        g.strokePath();
+        // Progress bar advancing along corridor
+        const fx = aim.originX + cos * (len * progress);
+        const fy = aim.originY + sin * (len * progress);
+        g.fillStyle(0xfef08a, 0.28);
+        g.beginPath();
+        g.moveTo(aim.originX + px, aim.originY + py);
+        g.lineTo(fx + px, fy + py);
+        g.lineTo(fx - px, fy - py);
+        g.lineTo(aim.originX - px, aim.originY - py);
+        g.closePath();
+        g.fillPath();
         break;
       }
-      case 'oni_seismic_slam': {
-        const ring = this.add
-          .circle(boss.x, boss.y, 175, spec.accentColor, 0.22)
-          .setStrokeStyle(3, 0xfef08a, 0.95)
-          .setDepth(5);
-        visuals.push(ring);
+      case 'circle_slam': {
+        const radius = geo.radius ?? 175;
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.fillCircle(aim.originX, aim.originY, radius);
+        g.fillStyle(0xfef08a, 0.22);
+        g.fillCircle(aim.originX, aim.originY, radius * progress);
+        g.lineStyle(3, 0xfef08a, strokeAlpha);
+        g.strokeCircle(aim.originX, aim.originY, radius);
         break;
       }
-      case 'oni_blade_fan': {
-        for (let i = -3; i <= 3; i++) {
-          const a = angle + i * 0.2;
-          const ray = this.add
-            .rectangle(
-              boss.x + Math.cos(a) * 110,
-              boss.y + Math.sin(a) * 110,
-              220,
-              6,
-              spec.accentColor,
-              0.35
-            )
-            .setRotation(a)
-            .setDepth(5);
-          visuals.push(ray);
+      case 'cone_fan': {
+        const range = geo.length ?? 250;
+        const halfAngle = geo.coneHalfAngle ?? 0.6;
+        const startA = aim.angle - halfAngle;
+        const endA = aim.angle + halfAngle;
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.slice(aim.originX, aim.originY, range, startA, endA, false);
+        g.fillPath();
+        g.fillStyle(0xfef08a, 0.2);
+        g.slice(aim.originX, aim.originY, range * progress, startA, endA, false);
+        g.fillPath();
+        g.lineStyle(2.5, spec.accentColor, strokeAlpha);
+        g.slice(aim.originX, aim.originY, range, startA, endA, false);
+        g.strokePath();
+        const count = geo.projectileCount ?? 7;
+        const half = Math.floor(count / 2);
+        g.lineStyle(1.5, 0xfef08a, 0.55);
+        for (let i = -half; i <= half; i++) {
+          const a = aim.angle + i * (halfAngle / Math.max(1, half));
+          g.lineBetween(
+            aim.originX,
+            aim.originY,
+            aim.originX + Math.cos(a) * range,
+            aim.originY + Math.sin(a) * range
+          );
         }
         break;
       }
-      case 'oni_war_call': {
-        const outer = this.add
-          .circle(boss.x, boss.y, 240, spec.accentColor, 0.16)
-          .setStrokeStyle(3, spec.accentColor, 0.9)
-          .setDepth(5);
-        const inner = this.add
-          .circle(boss.x, boss.y, 105, 0x0f172a, 0.1)
-          .setStrokeStyle(2, 0xfef08a, 0.85)
-          .setDepth(5);
-        visuals.push(outer, inner);
+      case 'ring_shockwave': {
+        const innerR = geo.innerRadius ?? 100;
+        const outerR = geo.outerRadius ?? 240;
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.fillCircle(aim.originX, aim.originY, outerR);
+        // Mark safe inner zone clearly
+        g.fillStyle(0x0f172a, 0.35);
+        g.fillCircle(aim.originX, aim.originY, innerR);
+        g.lineStyle(3, spec.accentColor, strokeAlpha);
+        g.strokeCircle(aim.originX, aim.originY, outerR);
+        g.lineStyle(2.5, 0xfef08a, strokeAlpha);
+        g.strokeCircle(aim.originX, aim.originY, innerR);
+        const pulseR = innerR + (outerR - innerR) * progress;
+        g.lineStyle(2, 0xfef08a, 0.85);
+        g.strokeCircle(aim.originX, aim.originY, pulseR);
         break;
       }
-      case 'genjutsu_orb_barrage': {
-        const aura = this.add
-          .circle(boss.x, boss.y, 64, spec.accentColor, 0.28)
-          .setStrokeStyle(3, 0xe9d5ff, 0.95)
-          .setDepth(5);
-        visuals.push(aura);
-        break;
-      }
-      case 'genjutsu_nightmare_zones': {
-        extraPoints = [
-          { x: this.player.x, y: this.player.y },
-          {
-            x: Phaser.Math.Clamp(this.player.x + Math.cos(angle + 1.4) * 125, 60, WORLD_SIZE - 60),
-            y: Phaser.Math.Clamp(this.player.y + Math.sin(angle + 1.4) * 125, 60, WORLD_SIZE - 60),
-          },
-          {
-            x: Phaser.Math.Clamp(this.player.x + Math.cos(angle - 1.4) * 125, 60, WORLD_SIZE - 60),
-            y: Phaser.Math.Clamp(this.player.y + Math.sin(angle - 1.4) * 125, 60, WORLD_SIZE - 60),
-          },
-        ];
-        for (const pt of extraPoints) {
-          const z = this.add
-            .circle(pt.x, pt.y, 84, spec.accentColor, 0.24)
-            .setStrokeStyle(2.5, 0xf3e8ff, 0.95)
-            .setDepth(5);
-          visuals.push(z);
+      case 'radial_barrage': {
+        const auraR = geo.radius ?? 68;
+        const rayLen = geo.length ?? 220;
+        const count = geo.projectileCount ?? 10;
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.fillCircle(aim.originX, aim.originY, auraR);
+        g.lineStyle(2.5, 0xe9d5ff, strokeAlpha);
+        g.strokeCircle(aim.originX, aim.originY, auraR);
+        g.lineStyle(2, spec.accentColor, 0.45 + progress * 0.45);
+        for (let i = 0; i < count; i++) {
+          const a = aim.angle + (i * Math.PI * 2) / count;
+          g.lineBetween(
+            aim.originX,
+            aim.originY,
+            aim.originX + Math.cos(a) * (rayLen * (0.45 + progress * 0.55)),
+            aim.originY + Math.sin(a) * (rayLen * (0.45 + progress * 0.55))
+          );
         }
         break;
       }
-      case 'genjutsu_shadow_blink': {
-        const blinkX = Phaser.Math.Clamp(
-          this.player.x - Math.cos(angle) * 76,
-          60,
-          WORLD_SIZE - 60
-        );
-        const blinkY = Phaser.Math.Clamp(
-          this.player.y - Math.sin(angle) * 76,
-          60,
-          WORLD_SIZE - 60
-        );
-        extraPoints = [{ x: blinkX, y: blinkY }];
-        const mark = this.add
-          .circle(blinkX, blinkY, 120, spec.accentColor, 0.2)
-          .setStrokeStyle(3, 0xfda4af, 0.95)
-          .setDepth(5);
-        visuals.push(mark);
+      case 'multi_zone': {
+        const zoneR = geo.radius ?? 84;
+        const pts = aim.extraPoints ?? [{ x: aim.targetX, y: aim.targetY }];
+        for (const pt of pts) {
+          g.fillStyle(spec.accentColor, fillAlpha);
+          g.fillCircle(pt.x, pt.y, zoneR);
+          g.fillStyle(0xf3e8ff, 0.22);
+          g.fillCircle(pt.x, pt.y, zoneR * progress);
+          g.lineStyle(2.5, 0xf3e8ff, strokeAlpha);
+          g.strokeCircle(pt.x, pt.y, zoneR);
+        }
         break;
       }
-      case 'genjutsu_mirror_beam': {
-        const base = this.rng() < 0.5 ? 0 : Math.PI / 4;
-        extraPoints = [{ x: base, y: 0 }];
-        for (let k = 0; k < 4; k++) {
-          const a = base + (k * Math.PI) / 2;
-          const beam = this.add
-            .rectangle(
-              boss.x + Math.cos(a) * 200,
-              boss.y + Math.sin(a) * 200,
-              400,
-              14,
-              spec.accentColor,
-              0.28
-            )
-            .setRotation(a)
-            .setDepth(5);
-          visuals.push(beam);
+      case 'blink_burst': {
+        const dest = aim.extraPoints?.[0] ?? { x: aim.targetX, y: aim.targetY };
+        const burstR = geo.radius ?? 120;
+        g.lineStyle(2, 0xfda4af, 0.65);
+        g.lineBetween(aim.originX, aim.originY, dest.x, dest.y);
+        g.strokeCircle(aim.originX, aim.originY, 44 * (1 - progress * 0.5));
+        g.fillStyle(spec.accentColor, fillAlpha);
+        g.fillCircle(dest.x, dest.y, burstR);
+        g.fillStyle(0xfda4af, 0.24);
+        g.fillCircle(dest.x, dest.y, burstR * progress);
+        g.lineStyle(3, 0xfda4af, strokeAlpha);
+        g.strokeCircle(dest.x, dest.y, burstR);
+        break;
+      }
+      case 'cross_beams': {
+        const base = aim.crossBaseAngle ?? 0;
+        const len = geo.length ?? 400;
+        const halfW = (geo.width ?? 26) / 2;
+        const arms = geo.armCount ?? 4;
+        for (let k = 0; k < arms; k++) {
+          const a = base + (k * Math.PI * 2) / arms;
+          const cos = Math.cos(a);
+          const sin = Math.sin(a);
+          const px = -sin * halfW;
+          const py = cos * halfW;
+          const ex = aim.originX + cos * len;
+          const ey = aim.originY + sin * len;
+          g.fillStyle(spec.accentColor, fillAlpha);
+          g.lineStyle(2, 0xfda4af, strokeAlpha);
+          g.beginPath();
+          g.moveTo(aim.originX + px, aim.originY + py);
+          g.lineTo(ex + px, ey + py);
+          g.lineTo(ex - px, ey - py);
+          g.lineTo(aim.originX - px, aim.originY - py);
+          g.closePath();
+          g.fillPath();
+          g.strokePath();
+          // Progress beam core
+          g.lineStyle(Math.max(2, halfW * 1.1 * progress), 0xfef08a, 0.35);
+          g.lineBetween(aim.originX, aim.originY, ex, ey);
         }
         break;
       }
     }
-
-    this.bossTelegraphs.push({
-      boss,
-      attackId: spec.id,
-      executeAtMs: this.elapsedMs + spec.telegraphMs,
-      visuals,
-      targetX: this.player.x,
-      targetY: this.player.y,
-      angle,
-      extraPoints,
-      damage: dmg,
-    });
   }
 
   private spawnEnemyProjectile(
@@ -1855,63 +2032,53 @@ export class GameScene extends Phaser.Scene {
     proj.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
   }
 
-  private updateBossTelegraphs(): void {
-    if (this.bossTelegraphs.length === 0) return;
-    const remaining: PendingBossTelegraph[] = [];
-    for (const tg of this.bossTelegraphs) {
-      if (!tg.boss.active) {
-        for (const v of tg.visuals) {
-          if (v.active) v.destroy();
-        }
-        continue;
-      }
-      if (this.elapsedMs < tg.executeAtMs) {
-        remaining.push(tg);
-        continue;
-      }
-      for (const v of tg.visuals) {
-        if (v.active) v.destroy();
-      }
-      this.executeBossAttack(tg);
-    }
-    this.bossTelegraphs = remaining;
-  }
+  private executeBossAttack(boss: EnemyEntity, spec: BossAttackSpec, aim: BossAimSnapshot): void {
+    const bx = aim.originX;
+    const by = aim.originY;
+    const geo = spec.geometry;
+    const playerRadius = 14;
 
-  private executeBossAttack(tg: PendingBossTelegraph): void {
-    const boss = tg.boss;
-    const bx = boss.x;
-    const by = boss.y;
-
-    switch (tg.attackId) {
+    switch (spec.id) {
       case 'oni_crimson_dash': {
-        boss.bossDashUntilMs = this.elapsedMs + 560;
-        boss.bossDashVx = Math.cos(tg.angle) * 460;
-        boss.bossDashVy = Math.sin(tg.angle) * 460;
+        const dashSpeed = geo.dashSpeed ?? 500;
+        const dashMs = geo.dashMs ?? 560;
+        boss.bossDashUntilMs = this.elapsedMs + dashMs;
+        boss.bossDashVx = Math.cos(aim.angle) * dashSpeed;
+        boss.bossDashVy = Math.sin(aim.angle) * dashSpeed;
         this.spawnFusionBlast(bx, by, 72, 0xef4444, 0xfca5a5);
         break;
       }
       case 'oni_seismic_slam': {
-        this.spawnFusionBlast(bx, by, 175, 0xf97316, 0xfef08a);
+        const radius = geo.radius ?? 175;
+        this.spawnFusionBlast(bx, by, radius, 0xf97316, 0xfef08a);
         this.cameras.main.shake(140, 0.007);
-        const dist = Phaser.Math.Distance.Between(bx, by, this.player.x, this.player.y);
-        if (dist <= 175 + 14) {
-          this.damagePlayerAmount(tg.damage);
+        if (isPointInCircle(this.player.x, this.player.y, bx, by, radius, playerRadius)) {
+          this.damagePlayerAmount(aim.damage);
         }
         break;
       }
       case 'oni_blade_fan': {
-        for (let i = -3; i <= 3; i++) {
-          const a = tg.angle + i * 0.2;
-          this.spawnEnemyProjectile(bx, by, a, 320, tg.damage, 0xfbbf24, 2400);
+        const count = geo.projectileCount ?? 7;
+        const half = Math.floor(count / 2);
+        const halfAngle = geo.coneHalfAngle ?? 0.6;
+        const range = geo.length ?? 250;
+        const speed = geo.projectileSpeed ?? 320;
+        if (isPointInCone(this.player.x, this.player.y, bx, by, aim.angle, halfAngle, range * 0.6, playerRadius)) {
+          this.damagePlayerAmount(aim.damage);
+        }
+        for (let i = -half; i <= half; i++) {
+          const a = aim.angle + i * (halfAngle / Math.max(1, half));
+          this.spawnEnemyProjectile(bx, by, a, speed, aim.damage, 0xfbbf24, 2400);
         }
         break;
       }
       case 'oni_war_call': {
-        this.spawnFusionBlast(bx, by, 240, 0xdc2626, 0xfef08a);
+        const innerR = geo.innerRadius ?? 100;
+        const outerR = geo.outerRadius ?? 240;
+        this.spawnFusionBlast(bx, by, outerR, 0xdc2626, 0xfef08a);
         boss.bossArmorBuffUntilMs = this.elapsedMs + 3500;
-        const dist = Phaser.Math.Distance.Between(bx, by, this.player.x, this.player.y);
-        if (dist >= 95 && dist <= 245) {
-          this.damagePlayerAmount(tg.damage);
+        if (isPointInRing(this.player.x, this.player.y, bx, by, innerR, outerR, playerRadius)) {
+          this.damagePlayerAmount(aim.damage);
         }
         const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
         if (this.enemies.countActive(true) < diff.maxEnemies + 8) {
@@ -1928,46 +2095,56 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'genjutsu_orb_barrage': {
-        const count = 10;
+        const count = geo.projectileCount ?? 10;
+        const speed = geo.projectileSpeed ?? 275;
         for (let i = 0; i < count; i++) {
-          const a = tg.angle + (i * Math.PI * 2) / count;
-          this.spawnEnemyProjectile(bx, by, a, 275, tg.damage, 0xa855f7, 2600);
+          const a = aim.angle + (i * Math.PI * 2) / count;
+          this.spawnEnemyProjectile(bx, by, a, speed, aim.damage, 0xa855f7, 2600);
         }
         break;
       }
       case 'genjutsu_nightmare_zones': {
-        const pts = tg.extraPoints ?? [{ x: tg.targetX, y: tg.targetY }];
+        const radius = geo.radius ?? 84;
+        const pts = aim.extraPoints ?? [{ x: aim.targetX, y: aim.targetY }];
         let hit = false;
         for (const pt of pts) {
-          this.spawnFusionBlast(pt.x, pt.y, 84, 0xc084fc, 0xf3e8ff);
-          if (!hit && Phaser.Math.Distance.Between(pt.x, pt.y, this.player.x, this.player.y) <= 84 + 14) {
+          this.spawnFusionBlast(pt.x, pt.y, radius, 0xc084fc, 0xf3e8ff);
+          if (!hit && isPointInCircle(this.player.x, this.player.y, pt.x, pt.y, radius, playerRadius)) {
             hit = true;
-            this.damagePlayerAmount(tg.damage, 1200);
+            this.damagePlayerAmount(aim.damage, 1200);
           }
         }
         break;
       }
       case 'genjutsu_shadow_blink': {
-        const dest = tg.extraPoints?.[0] ?? { x: tg.targetX, y: tg.targetY };
+        const dest = aim.extraPoints?.[0] ?? { x: aim.targetX, y: aim.targetY };
+        const burstR = geo.radius ?? 120;
         this.spawnFusionBlast(bx, by, 55, 0x9f1239, 0xfda4af);
         boss.setPosition(dest.x, dest.y);
-        this.spawnFusionBlast(dest.x, dest.y, 120, 0xe11d48, 0xfda4af);
-        if (Phaser.Math.Distance.Between(dest.x, dest.y, this.player.x, this.player.y) <= 120 + 14) {
-          this.damagePlayerAmount(tg.damage);
+        this.spawnFusionBlast(dest.x, dest.y, burstR, 0xe11d48, 0xfda4af);
+        if (isPointInCircle(this.player.x, this.player.y, dest.x, dest.y, burstR, playerRadius)) {
+          this.damagePlayerAmount(aim.damage);
         }
         break;
       }
       case 'genjutsu_mirror_beam': {
-        const base = tg.extraPoints?.[0]?.x ?? 0;
-        for (let k = 0; k < 4; k++) {
-          const a = base + (k * Math.PI) / 2;
+        const base = aim.crossBaseAngle ?? 0;
+        const len = geo.length ?? 400;
+        const halfW = (geo.width ?? 26) / 2;
+        const arms = geo.armCount ?? 4;
+        const speed = geo.projectileSpeed ?? 360;
+        if (isPointInCrossBeams(this.player.x, this.player.y, bx, by, base, len, halfW, arms, playerRadius)) {
+          this.damagePlayerAmount(aim.damage, 1500);
+        }
+        for (let k = 0; k < arms; k++) {
+          const a = base + (k * Math.PI * 2) / arms;
           for (let step = 0; step < 3; step++) {
             this.spawnEnemyProjectile(
               bx + Math.cos(a) * step * 28,
               by + Math.sin(a) * step * 28,
               a,
-              360,
-              tg.damage,
+              speed,
+              aim.damage,
               0xf43f5e,
               1900,
               1500
@@ -4103,6 +4280,14 @@ export class GameScene extends Phaser.Scene {
       finalAmount = applyEnemyDefense(finalAmount, effectiveDef);
     }
 
+    const vulnMult = enemy.bossMachine
+      ? enemy.bossMachine.getIncomingDamageMultiplier(this.elapsedMs)
+      : 1;
+    if (vulnMult > 1) {
+      finalAmount = Math.max(1, Math.round(finalAmount * vulnMult));
+      finalColor = 0xfde047;
+    }
+
     enemy.hp -= finalAmount;
     if (enemy.paleMoonUntilMs && this.elapsedMs < enemy.paleMoonUntilMs) {
       enemy.paleMoonAccumDmg = (enemy.paleMoonAccumDmg ?? 0) + amount;
@@ -4168,7 +4353,23 @@ export class GameScene extends Phaser.Scene {
       const arch = enemy.archetype;
       const wasPillar = enemy.isEventPillar === true;
       const wasRogue = enemy.isEventRogue === true;
+      const deathArt = enemy.bossArt;
+      const wasFlipped = enemy.flipX;
+      this.clearBossPhaseVisuals(enemy);
       enemy.destroy();
+
+      if (deathArt?.deathAnim && this.textures.exists(deathArt.texture) && this.anims.exists(deathArt.deathAnim)) {
+        const corpse = this.add
+          .sprite(ex, ey, deathArt.texture)
+          .setDepth(8)
+          .setScale(0.5)
+          .setOrigin(deathArt.originX, deathArt.originY)
+          .setFlipX(wasFlipped);
+        corpse.play(deathArt.deathAnim);
+        corpse.once('animationcomplete', () => {
+          if (corpse.active) corpse.destroy();
+        });
+      }
 
       this.stats.kills += 1;
       if (grantUltimateCharge && !this.isFiringUltimate && !wasPillar) {
@@ -4582,12 +4783,18 @@ export class GameScene extends Phaser.Scene {
           ? Math.min(0.75, boss.defense + 0.15)
           : boss.defense;
       const bossName = (boss.archetype.displayName ?? 'CHEFE').toUpperCase();
+      const vulnMult = boss.bossMachine
+        ? boss.bossMachine.getIncomingDamageMultiplier(this.elapsedMs)
+        : 1;
+      const vulnSuffix =
+        vulnMult > 1 ? `  •  VULNERÁVEL +${Math.round((vulnMult - 1) * 100)}%` : '';
       this.bossBarBg.setVisible(true);
       this.bossBarFill.setVisible(true);
+      this.bossBarFill.setFillStyle(vulnMult > 1 ? 0xfacc15 : 0xef4444);
       this.bossBarFill.width = this.bossBarMaxW * bossRatio;
       this.bossBarText
         .setText(
-          `${bossName}  ${Math.ceil(boss.hp)}/${boss.maxHp}  •  DEF ${Math.round(effectiveDef * 100)}%`
+          `${bossName}  ${Math.ceil(boss.hp)}/${boss.maxHp}  •  DEF ${Math.round(effectiveDef * 100)}%${vulnSuffix}`
         )
         .setVisible(true);
     } else {

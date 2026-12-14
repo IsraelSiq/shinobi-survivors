@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import animsJson from '../../../public/assets/anims.json';
 import packJson from '../../../public/assets/pack.json';
 import {
+  BOSS_FULL_ART_MAP,
   ELEMENT_ICON_FRAME,
   ENEMY_ART_MAP,
   PICKUP_ART_MAP,
@@ -93,6 +94,18 @@ describe('Gemini Art Pack Integration', () => {
     ];
     for (const key of requiredAnims) {
       expect(animKeys.has(key)).toBe(true);
+    }
+
+    for (const bossSpec of Object.values(BOSS_FULL_ART_MAP)) {
+      expect(packKeys.has(bossSpec.texture)).toBe(true);
+      expect(packKeys.has(bossSpec.fallbackTexture)).toBe(true);
+      expect(animKeys.has(bossSpec.idleAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.attackAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.specialAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.hitAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.deathAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.fallbackIdleAnim)).toBe(true);
+      expect(animKeys.has(bossSpec.fallbackAttackAnim)).toBe(true);
     }
   });
 });

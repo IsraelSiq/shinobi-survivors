@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { ElementId, EnemyArchetype, SkillId } from './types';
+import type { BossArchetypeId, ElementId, EnemyArchetype, SkillId } from './types';
 
 /**
  * Icon frame indices in `art_jutsu_icons` (64x64 spritesheet, 0..15).
@@ -109,6 +109,94 @@ export const ENEMY_ART_MAP: Record<EnemyArchetype['id'], CharacterArtSpec> = {
     isBoss: true,
   },
 };
+
+export interface BossFullArtSpec {
+  texture: string;
+  idleAnim: string;
+  attackAnim: string;
+  specialAnim: string;
+  hitAnim: string;
+  deathAnim: string;
+  fallbackTexture: string;
+  fallbackIdleAnim: string;
+  fallbackAttackAnim: string;
+  originX: number;
+  originY: number;
+}
+
+export const BOSS_FULL_ART_MAP: Record<BossArchetypeId, BossFullArtSpec> = {
+  oni_boss: {
+    texture: 'art_boss_oni_samurai_full',
+    idleAnim: 'art_boss_oni_samurai_idle',
+    attackAnim: 'art_boss_oni_samurai_attack_sword',
+    specialAnim: 'art_boss_oni_samurai_special_slam',
+    hitAnim: 'art_boss_oni_samurai_hit',
+    deathAnim: 'art_boss_oni_samurai_death',
+    fallbackTexture: 'art_boss_oni_samurai',
+    fallbackIdleAnim: 'art_boss_oni_samurai_ready',
+    fallbackAttackAnim: 'art_boss_oni_samurai_attack',
+    originX: 0.5,
+    originY: 81 / 88,
+  },
+  rogue_cloak: {
+    texture: 'art_boss_genjutsu_master_full',
+    idleAnim: 'art_boss_genjutsu_master_idle',
+    attackAnim: 'art_boss_genjutsu_master_attack_barrage',
+    specialAnim: 'art_boss_genjutsu_master_special_teleport',
+    hitAnim: 'art_boss_genjutsu_master_hit',
+    deathAnim: 'art_boss_genjutsu_master_death',
+    fallbackTexture: 'art_boss_genjutsu_master',
+    fallbackIdleAnim: 'art_boss_genjutsu_master_float',
+    fallbackAttackAnim: 'art_boss_genjutsu_master_cast',
+    originX: 0.5,
+    originY: 81 / 88,
+  },
+};
+
+export interface ResolvedBossArt {
+  isFullSheet: boolean;
+  texture: string;
+  idleAnim: string;
+  attackAnim: string;
+  specialAnim: string;
+  hitAnim: string | null;
+  deathAnim: string | null;
+  originX: number;
+  originY: number;
+}
+
+export function resolveBossArt(
+  scene: Phaser.Scene,
+  bossId: BossArchetypeId,
+  proceduralFallbackKey: string
+): ResolvedBossArt {
+  const spec = BOSS_FULL_ART_MAP[bossId];
+  if (scene.textures.exists(spec.texture)) {
+    return {
+      isFullSheet: true,
+      texture: spec.texture,
+      idleAnim: spec.idleAnim,
+      attackAnim: spec.attackAnim,
+      specialAnim: spec.specialAnim,
+      hitAnim: spec.hitAnim,
+      deathAnim: spec.deathAnim,
+      originX: spec.originX,
+      originY: spec.originY,
+    };
+  }
+  const tex = resolveTextureKey(scene, spec.fallbackTexture, proceduralFallbackKey);
+  return {
+    isFullSheet: false,
+    texture: tex,
+    idleAnim: spec.fallbackIdleAnim,
+    attackAnim: spec.fallbackAttackAnim,
+    specialAnim: spec.fallbackAttackAnim,
+    hitAnim: null,
+    deathAnim: null,
+    originX: spec.originX,
+    originY: spec.originY,
+  };
+}
 
 export const PICKUP_ART_MAP: Record<'xp' | 'heal' | 'sealed_scroll', { art: string; fallback: string }> = {
   xp: { art: 'art_pickup_chakra_orb', fallback: 'pickup_xp' },
