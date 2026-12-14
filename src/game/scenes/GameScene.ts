@@ -18,6 +18,7 @@ import {
   stepEnemyBehavior,
   type EnemyBehaviorState,
 } from '../enemies';
+import { countActiveByCategory, planWaveSpawns } from '../spawner';
 import {
   BossStateMachine,
   isPointInCircle,
@@ -1346,25 +1347,28 @@ export class GameScene extends Phaser.Scene {
 
     this.nextSpawnMs = this.elapsedMs + diff.spawnIntervalMs;
 
-    if (this.enemies.countActive(true) >= diff.maxEnemies) return;
+    const activeCount = this.enemies.countActive(true);
+    if (activeCount >= diff.maxEnemies) return;
 
-    for (let i = 0; i < diff.packSize; i++) {
-      const roll = this.rng();
-      let archetype = ENEMY_ARCHETYPES.bandit;
-      if (sec >= 120 && roll < 0.08) {
-        archetype = ENEMY_ARCHETYPES.crow;
-      } else if (sec >= 95 && roll < 0.16) {
-        archetype = ENEMY_ARCHETYPES.ghost;
-      } else if (sec >= 70 && roll < 0.24) {
-        archetype = ENEMY_ARCHETYPES.stone_fist_monk;
-      } else if (sec >= 40 && roll < 0.34) {
-        archetype = ENEMY_ARCHETYPES.archer;
-      } else if (diff.samuraiChance > 0 && roll < 0.34 + diff.samuraiChance * 0.5) {
-        archetype = ENEMY_ARCHETYPES.samurai;
-      } else if (diff.kunoichiChance > 0 && roll < 0.34 + diff.samuraiChance * 0.5 + diff.kunoichiChance * 0.6) {
-        archetype = ENEMY_ARCHETYPES.kunoichi;
+    const activeIds: EnemyArchetype['id'][] = [];
+    this.enemies.children.each((obj) => {
+      const e = obj as EnemyEntity;
+      if (e.active && e.archetype) {
+        activeIds.push(e.archetype.id);
       }
-      this.spawnEnemy(archetype, diff.hpScale, diff);
+      return true;
+    });
+
+    const plan = planWaveSpawns({
+      elapsedSec: sec,
+      difficulty: diff,
+      activeCount,
+      activeByCategory: countActiveByCategory(activeIds),
+      rng: this.rng,
+    });
+
+    for (const archId of plan.spawns) {
+      this.spawnEnemy(ENEMY_ARCHETYPES[archId], diff.hpScale, diff);
     }
   }
 

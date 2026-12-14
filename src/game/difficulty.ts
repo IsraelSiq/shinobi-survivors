@@ -17,6 +17,8 @@ export interface DifficultyState {
   spawnIntervalMs: number;
   /** Number of enemies spawned per wave tick. */
   packSize: number;
+  /** Spawn budget available per wave tick (consumed by archetype costs). */
+  waveBudget: number;
   /** Probability weight for Samurai spawns once unlocked. */
   samuraiChance: number;
   /** Probability weight for Kunoichi spawns once unlocked. */
@@ -61,6 +63,7 @@ export function computeDifficultyState(elapsedSec: number, playerLevel: number):
   const spawnIntervalMs = Math.max(170, Math.round(960 - sec * 6.6));
   const packSize =
     sec >= 180 ? 5 : sec >= 110 ? 4 : sec >= 60 ? 3 : sec >= 25 ? 2 : 1;
+  const waveBudget = Math.max(1, packSize + Math.floor((tier - 1) * 0.85));
 
   const samuraiChance = sec > 30 ? Math.min(0.36, 0.16 + (sec - 30) / 420) : 0;
   const kunoichiChance = sec > 12 ? Math.min(0.42, 0.24 + (sec - 12) / 500) : 0;
@@ -75,6 +78,7 @@ export function computeDifficultyState(elapsedSec: number, playerLevel: number):
     maxEnemies,
     spawnIntervalMs,
     packSize,
+    waveBudget,
     samuraiChance,
     kunoichiChance,
   };
