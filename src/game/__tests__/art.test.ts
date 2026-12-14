@@ -5,6 +5,7 @@ import {
   BOSS_FULL_ART_MAP,
   ELEMENT_ICON_FRAME,
   ENEMY_ART_MAP,
+  ENEMY_FULL_ART_MAP,
   PICKUP_ART_MAP,
   SKILL_ICON_FRAME,
   VILLAGE_DECOR_PROPS,
@@ -106,6 +107,19 @@ describe('Gemini Art Pack Integration', () => {
       expect(animKeys.has(bossSpec.deathAnim)).toBe(true);
       expect(animKeys.has(bossSpec.fallbackIdleAnim)).toBe(true);
       expect(animKeys.has(bossSpec.fallbackAttackAnim)).toBe(true);
+    }
+
+    for (const enemySpec of Object.values(ENEMY_FULL_ART_MAP)) {
+      if (!enemySpec) continue;
+      expect(packKeys.has(enemySpec.texture)).toBe(true);
+      expect(packKeys.has(enemySpec.fallbackTexture)).toBe(true);
+      expect(animKeys.has(enemySpec.idleAnim)).toBe(true);
+      expect(animKeys.has(enemySpec.walkAnim)).toBe(true);
+      if (enemySpec.walkRightAnim) expect(animKeys.has(enemySpec.walkRightAnim)).toBe(true);
+      if (enemySpec.walkUpAnim) expect(animKeys.has(enemySpec.walkUpAnim)).toBe(true);
+      if (enemySpec.attackAnim) expect(animKeys.has(enemySpec.attackAnim)).toBe(true);
+      if (enemySpec.specialAnim) expect(animKeys.has(enemySpec.specialAnim)).toBe(true);
+      expect(animKeys.has(enemySpec.fallbackAnim)).toBe(true);
     }
   });
 });

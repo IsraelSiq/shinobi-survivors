@@ -1,16 +1,23 @@
 import Phaser from 'phaser';
 import {
-  ENEMY_ART_MAP,
   PICKUP_ART_MAP,
   VILLAGE_DECOR_PROPS,
   getElementIconFrame,
   getSkillIconFrame,
   playAnimSafe,
   resolveBossArt,
+  resolveEnemyArt,
   resolveTextureKey,
   spawnArtVfx,
   type ResolvedBossArt,
+  type ResolvedEnemyArt,
 } from '../art';
+import {
+  CrowMarkTracker,
+  createEnemyBehaviorState,
+  stepEnemyBehavior,
+  type EnemyBehaviorState,
+} from '../enemies';
 import {
   BossStateMachine,
   isPointInCircle,
@@ -131,6 +138,8 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   status: StatusContainer;
   paleMoonUntilMs?: number;
   paleMoonAccumDmg?: number;
+  behavior?: EnemyBehaviorState;
+  enemyArt?: ResolvedEnemyArt;
   bossMachine?: BossStateMachine;
   bossArt?: ResolvedBossArt;
   bossPhaseGraphics?: Phaser.GameObjects.Graphics | null;
@@ -193,8 +202,10 @@ export class GameScene extends Phaser.Scene {
   private genjutsuRing!: Phaser.GameObjects.Arc;
   private genjutsuPulse!: Phaser.GameObjects.Arc;
   private castGraphics!: Phaser.GameObjects.Graphics;
+  private crowMarkGraphics!: Phaser.GameObjects.Graphics;
   private castController = new CastController();
   private playerStatus = new StatusContainer();
+  private crowMark = new CrowMarkTracker();
   private activeSkillOnHitPassives: OnHitPassiveKind[] = [];
 
   private enemies!: Phaser.Physics.Arcade.Group;
@@ -226,6 +237,7 @@ export class GameScene extends Phaser.Scene {
     F: Phaser.Input.Keyboard.Key;
     K: Phaser.Input.Keyboard.Key;
     B: Phaser.Input.Keyboard.Key;
+    N: Phaser.Input.Keyboard.Key;
   };
 
   // Virtual touch joystick
@@ -385,6 +397,7 @@ export class GameScene extends Phaser.Scene {
       .setVisible(false)
       .setDepth(4);
     this.castGraphics = this.add.graphics().setDepth(14);
+    this.crowMarkGraphics = this.add.graphics().setDepth(15);
 
     // Player (animated Gemini shinobi with procedural fallback)
     const playerKey = resolveTextureKey(this, 'art_shinobi', 'player_shinobi');
@@ -464,6 +477,7 @@ export class GameScene extends Phaser.Scene {
       F: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.F),
       K: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.K),
       B: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.B),
+      N: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.N),
     };
 
     this.setupVirtualJoystick();
@@ -807,13 +821,13 @@ export class GameScene extends Phaser.Scene {
     if (w < 420) {
       this.debugHudText
         .setFontSize('9px')
-        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage B:Boss')
+        .setText('[DBG] L:+Nv E:Ev I:Inv U:Ult F:Fus K:Kage B:Boss N:Novos')
         .setWordWrapWidth(Math.max(130, w - 185), true)
         .setPosition(8, h - 8);
     } else {
       this.debugHudText
         .setFontSize('11px')
-        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage B=Chefe')
+        .setText('[DEBUG] L=+Nv E=Evento I=Invuln U=Ult F=Fusão K=Kage B=Chefe N=Novos')
         .setWordWrapWidth(Math.max(220, w - 200), true)
         .setPosition(16, h - 12);
     }
@@ -857,6 +871,8 @@ export class GameScene extends Phaser.Scene {
     this.isFiringUltimate = false;
     this.castController.reset();
     this.playerStatus.clear();
+    this.crowMark.clear();
+    this.crowMarkGraphics?.clear();
     this.activeSkillOnHitPassives = [];
     this.castGraphics.clear();
     this.invulnUntilMs = 0;
@@ -1112,6 +1128,23 @@ export class GameScene extends Phaser.Scene {
       const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
       this.spawnEnemy(bossArch, diff.hpScale, diff);
       this.showBanner(`DEBUG: ${(bossArch.displayName ?? 'CHEFE').toUpperCase()} INVOCADO!`, '#ef4444');
+    } else if (Phaser.Input.Keyboard.JustDown(this.keys.N)) {
+      const diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level);
+      const newArchs = [
+        ENEMY_ARCHETYPES.archer,
+        ENEMY_ARCHETYPES.stone_fist_monk,
+        ENEMY_ARCHETYPES.ghost,
+        ENEMY_ARCHETYPES.crow,
+      ];
+      newArchs.forEach((arch, idx) => {
+        const e = this.spawnEnemy(arch, diff.hpScale, diff);
+        const a = (idx * Math.PI) / 2;
+        e.setPosition(
+          Phaser.Math.Clamp(this.player.x + Math.cos(a) * 210, 50, WORLD_SIZE - 50),
+          Phaser.Math.Clamp(this.player.y + Math.sin(a) * 210, 50, WORLD_SIZE - 50)
+        );
+      });
+      this.showBanner('DEBUG: ARQUEIRO, MONGE, ESPECTRO E CORVO INVOCADOS!', '#38bdf8');
     }
   }
 
@@ -1318,9 +1351,17 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < diff.packSize; i++) {
       const roll = this.rng();
       let archetype = ENEMY_ARCHETYPES.bandit;
-      if (diff.samuraiChance > 0 && roll < diff.samuraiChance) {
+      if (sec >= 120 && roll < 0.08) {
+        archetype = ENEMY_ARCHETYPES.crow;
+      } else if (sec >= 95 && roll < 0.16) {
+        archetype = ENEMY_ARCHETYPES.ghost;
+      } else if (sec >= 70 && roll < 0.24) {
+        archetype = ENEMY_ARCHETYPES.stone_fist_monk;
+      } else if (sec >= 40 && roll < 0.34) {
+        archetype = ENEMY_ARCHETYPES.archer;
+      } else if (diff.samuraiChance > 0 && roll < 0.34 + diff.samuraiChance * 0.5) {
         archetype = ENEMY_ARCHETYPES.samurai;
-      } else if (diff.kunoichiChance > 0 && roll < diff.samuraiChance + diff.kunoichiChance) {
+      } else if (diff.kunoichiChance > 0 && roll < 0.34 + diff.samuraiChance * 0.5 + diff.kunoichiChance * 0.6) {
         archetype = ENEMY_ARCHETYPES.kunoichi;
       }
       this.spawnEnemy(archetype, diff.hpScale, diff);
@@ -1568,19 +1609,18 @@ export class GameScene extends Phaser.Scene {
       archetype.isBoss && (archetype.id === 'oni_boss' || archetype.id === 'rogue_cloak')
         ? resolveBossArt(this, archetype.id, archetype.textureKey)
         : null;
-    const artSpec = ENEMY_ART_MAP[archetype.id];
-    const texKey = bossArt
-      ? bossArt.texture
-      : artSpec
-        ? resolveTextureKey(this, artSpec.texture, archetype.textureKey)
-        : archetype.textureKey;
+    const enemyArt = !bossArt ? resolveEnemyArt(this, archetype.id, archetype.textureKey) : null;
+    const texKey = bossArt ? bossArt.texture : enemyArt!.texture;
     const enemy = this.enemies.create(x, y, texKey) as EnemyEntity;
     enemy.setDepth(archetype.isBoss ? 9 : 7);
     enemy.setData('uid', this.nextEnemyUid++);
     enemy.archetype = archetype;
     enemy.maxHp = Math.round(archetype.hp * hpScale);
     enemy.hp = enemy.maxHp;
-    const extraDef = archetype.isBoss || archetype.id === 'samurai' ? diff.defenseBonus : diff.defenseBonus * 0.4;
+    const extraDef =
+      archetype.isBoss || archetype.id === 'samurai' || archetype.id === 'stone_fist_monk'
+        ? diff.defenseBonus
+        : diff.defenseBonus * 0.4;
     enemy.defense = Math.min(0.75, Number((archetype.defense + extraDef).toFixed(3)));
     enemy.scaledDamage = Math.max(1, Math.round(archetype.damage * diff.damageScale));
     enemy.scaledSpeed = Math.round(archetype.speed * diff.speedScale);
@@ -1600,17 +1640,18 @@ export class GameScene extends Phaser.Scene {
       enemy.bossPhaseLabel = null;
       enemy.bossDashUntilMs = 0;
       enemy.bossArmorBuffUntilMs = 0;
+    } else {
+      enemy.behavior = createEnemyBehaviorState(archetype.id, this.elapsedMs, this.rng);
+      enemy.enemyArt = enemyArt ?? undefined;
     }
-    const usesArtSheet =
-      (bossArt && texKey !== archetype.textureKey) ||
-      (!bossArt && artSpec && texKey === artSpec.texture);
+    const usesArtSheet = texKey !== archetype.textureKey;
     if (usesArtSheet) {
-      const originX = bossArt ? bossArt.originX : artSpec.originX;
-      const originY = bossArt ? bossArt.originY : artSpec.originY;
-      const idleAnim = bossArt ? bossArt.idleAnim : artSpec.anim;
+      const originX = bossArt ? bossArt.originX : enemyArt!.originX;
+      const originY = bossArt ? bossArt.originY : enemyArt!.originY;
+      const initialAnim = bossArt ? bossArt.idleAnim : enemyArt!.walkAnim;
       enemy.setScale(0.5);
       enemy.setOrigin(originX, originY);
-      playAnimSafe(enemy, idleAnim);
+      playAnimSafe(enemy, initialAnim);
       const logicalW = enemy.width / 2;
       const logicalH = enemy.height / 2;
       const offsetX = logicalW / 2 - archetype.radius;
@@ -1627,6 +1668,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateEnemies(): void {
+    this.renderCrowMarkVisual();
     this.enemies.children.each((obj) => {
       const enemy = obj as EnemyEntity;
       if (!enemy.active) return true;
@@ -1681,24 +1723,178 @@ export class GameScene extends Phaser.Scene {
       }
 
       let angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+      let behaviorSpeedMult = 1;
+      const uid = (enemy.getData('uid') as number) || 0;
+
+      if (enemy.behavior && !enemy.status.isConfused(this.elapsedMs)) {
+        const step = stepEnemyBehavior(enemy.behavior, {
+          nowMs: this.elapsedMs,
+          uid,
+          enemyX: enemy.x,
+          enemyY: enemy.y,
+          playerX: this.player.x,
+          playerY: this.player.y,
+          worldSize: WORLD_SIZE,
+        });
+        angle = step.moveAngle;
+        behaviorSpeedMult = step.speedMultiplier;
+        enemy.setAlpha(step.alpha);
+
+        for (const ev of step.events) {
+          switch (ev.type) {
+            case 'archer_telegraph': {
+              const ray = this.add
+                .rectangle(
+                  enemy.x + Math.cos(ev.angle) * 140,
+                  enemy.y + Math.sin(ev.angle) * 140,
+                  280,
+                  4,
+                  0xf59e0b,
+                  0.65
+                )
+                .setRotation(ev.angle)
+                .setDepth(5);
+              this.tweens.add({
+                targets: ray,
+                alpha: 0.1,
+                duration: ev.durationMs,
+                onComplete: () => ray.destroy(),
+              });
+              break;
+            }
+            case 'archer_fire': {
+              const dmg = enemy.scaledDamage || enemy.archetype.damage;
+              this.spawnEnemyProjectile(enemy.x, enemy.y, ev.angle, ev.speed, dmg, 0xf59e0b, 2200);
+              break;
+            }
+            case 'monk_telegraph': {
+              const ring = this.add
+                .circle(ev.x, ev.y, ev.radius, 0xd97706, 0.2)
+                .setStrokeStyle(2.5, 0xfde047, 0.9)
+                .setDepth(5);
+              this.tweens.add({
+                targets: ring,
+                alpha: 0.45,
+                duration: ev.durationMs,
+                onComplete: () => ring.destroy(),
+              });
+              break;
+            }
+            case 'monk_slam': {
+              this.spawnFusionBlast(ev.x, ev.y, ev.radius, 0xb45309, 0xfde047);
+              this.cameras.main.shake(90, 0.004);
+              if (isPointInCircle(this.player.x, this.player.y, ev.x, ev.y, ev.radius, 14)) {
+                const dmg = Math.round((enemy.scaledDamage || enemy.archetype.damage) * ev.damageMultiplier);
+                this.damagePlayerAmount(dmg, 600);
+              }
+              break;
+            }
+            case 'ghost_vanish': {
+              const mark = this.add
+                .circle(ev.destX, ev.destY, 26, 0x94a3b8, 0.2)
+                .setStrokeStyle(2, 0xe2e8f0, 0.85)
+                .setDepth(5);
+              this.tweens.add({
+                targets: mark,
+                scale: 1.4,
+                alpha: 0,
+                duration: ev.durationMs,
+                onComplete: () => mark.destroy(),
+              });
+              break;
+            }
+            case 'ghost_reappear': {
+              enemy.setPosition(ev.destX, ev.destY);
+              this.spawnFusionBlast(ev.destX, ev.destY, 44, 0x94a3b8, 0xf8fafc);
+              break;
+            }
+            case 'crow_telegraph': {
+              const ring = this.add
+                .circle(enemy.x, enemy.y, 32, 0xdc2626, 0.25)
+                .setStrokeStyle(2, 0xfca5a5, 0.9)
+                .setDepth(14);
+              this.tweens.add({
+                targets: ring,
+                scale: 1.6,
+                alpha: 0,
+                duration: ev.durationMs,
+                onComplete: () => ring.destroy(),
+              });
+              break;
+            }
+            case 'crow_apply_mark': {
+              const wasMarked = this.crowMark.isMarked(this.elapsedMs);
+              this.crowMark.applyMark(this.elapsedMs, ev.durationMs);
+              if (!wasMarked) {
+                this.showBanner('MARCADO PELO CORVO ESPIÃO!', '#ef4444');
+              }
+              break;
+            }
+          }
+        }
+
+        if (enemy.enemyArt) {
+          const art = enemy.enemyArt;
+          if (step.animState === 'special' && art.specialAnim) {
+            playAnimSafe(enemy, art.specialAnim);
+          } else if (step.animState === 'attack' && art.attackAnim) {
+            playAnimSafe(enemy, art.attackAnim);
+          } else if (step.animState === 'idle') {
+            playAnimSafe(enemy, art.idleAnim);
+          } else if (art.walkRightAnim && art.walkUpAnim) {
+            const vx = Math.cos(angle);
+            const vy = Math.sin(angle);
+            if (Math.abs(vx) >= Math.abs(vy)) {
+              playAnimSafe(enemy, art.walkRightAnim);
+            } else {
+              playAnimSafe(enemy, vy < 0 ? art.walkUpAnim : art.walkAnim);
+            }
+          } else {
+            playAnimSafe(enemy, art.walkAnim);
+          }
+        }
+      }
+
       if (enemy.status.isConfused(this.elapsedMs)) {
-        const uid = (enemy.getData('uid') as number) || 0;
         angle += Math.PI + Math.sin(this.elapsedMs * 0.007 + uid) * 0.85;
         if (enemy.hitFlashUntil === 0) {
           enemy.setTint(0xc084fc);
         }
       }
+      const distToPlayer = Phaser.Math.Distance.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+      const crowBoost = enemy.archetype.isBoss
+        ? 1
+        : this.crowMark.getEnemyChaseSpeedMultiplier(this.elapsedMs, distToPlayer);
       const legacySlow = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
       const statusMove = enemy.status.getMoveSpeedMultiplier(this.elapsedMs);
       const bossPhaseMove = enemy.bossMachine
         ? enemy.bossMachine.getMoveSpeedMultiplier(this.elapsedMs)
         : 1;
       const baseSpeed = enemy.scaledSpeed || enemy.archetype.speed;
-      const speed = baseSpeed * Math.min(legacySlow, statusMove) * bossPhaseMove;
+      const speed = baseSpeed * Math.min(legacySlow, statusMove) * bossPhaseMove * behaviorSpeedMult * crowBoost;
       enemy.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       enemy.setFlipX(this.player.x < enemy.x);
       return true;
     });
+  }
+
+  private renderCrowMarkVisual(): void {
+    if (!this.crowMarkGraphics || !this.crowMarkGraphics.active) return;
+    this.crowMarkGraphics.clear();
+    if (!this.crowMark.isMarked(this.elapsedMs)) return;
+
+    const pulse = 1 + Math.sin(this.elapsedMs * 0.012) * 0.12;
+    const px = this.player.x;
+    const py = this.player.y;
+    const r = 24 * pulse;
+    this.crowMarkGraphics.lineStyle(2.5, 0xef4444, 0.9);
+    this.crowMarkGraphics.strokeCircle(px, py, r);
+    // Stylized crimson eye icon above player head
+    const ey = py - 38;
+    this.crowMarkGraphics.fillStyle(0xdc2626, 0.9);
+    this.crowMarkGraphics.fillEllipse(px, ey, 16, 9);
+    this.crowMarkGraphics.fillStyle(0xfef08a, 1);
+    this.crowMarkGraphics.fillCircle(px, ey, 3);
   }
 
   private clearBossPhaseVisuals(boss: EnemyEntity): void {
@@ -4822,6 +5018,10 @@ export class GameScene extends Phaser.Scene {
         .map((b) => `${STATUS_EFFECT_SPECS[b.id].label.split(' ')[0]} x${b.stacks}`)
         .join(' • ');
       activeLines.push(`Buffs: ${buffLabel}`);
+    }
+    if (this.crowMark.isMarked(this.elapsedMs)) {
+      const remSec = (this.crowMark.getRemainingMs(this.elapsedMs) / 1000).toFixed(1);
+      activeLines.push(`MARCADO (${remSec}s)`);
     }
     if (this.skills.ninjutsu_fireball > 0) activeLines.push(`Fogo Nv.${this.skills.ninjutsu_fireball}`);
     if (this.skills.ninjutsu_water_wave > 0) activeLines.push(`Água Nv.${this.skills.ninjutsu_water_wave}`);
