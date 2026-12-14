@@ -298,6 +298,7 @@ export function planWaveSpawns(input: WavePlanInput): WavePlanResult {
         // without at least 1 basic shinobi, and keep specialists <= basics once 2+ enemies are planned.
         const specialistsSoFar = spawns.length - waveCategoryCounts.basic;
         const wouldFinishWaveWithoutBasic =
+          spawns.length >= 1 &&
           waveCategoryCounts.basic === 0 &&
           maxSpawnsThisWave >= 2 &&
           (spawns.length + 1 >= maxSpawnsThisWave || remainingBudget - spec.cost < 1);

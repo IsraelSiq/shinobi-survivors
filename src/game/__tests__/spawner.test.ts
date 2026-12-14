@@ -24,6 +24,25 @@ describe('Fase 5 — Introdução Gradual e Orçamento de Spawn (spawner.ts)', (
     expect(getUnlockedArchetypes(50)).toContain('archer');
     expect(getUnlockedArchetypes(50)).not.toContain('stone_fist_monk');
 
+    // Archer can debut between 45s and 60s even when waveBudget === 2
+    const rngDebut = createSeededRng(4545);
+    const diffDebut = computeDifficultyState(48, 5);
+    let sawArcherAtDebut = false;
+    for (let i = 0; i < 60; i++) {
+      const plan = planWaveSpawns({
+        elapsedSec: 48,
+        difficulty: diffDebut,
+        activeCount: 6,
+        activeByCategory: {},
+        rng: rngDebut,
+      });
+      if (plan.spawns.includes('archer')) {
+        sawArcherAtDebut = true;
+        break;
+      }
+    }
+    expect(sawArcherAtDebut).toBe(true);
+
     expect(getSpawnStage(90)).toBe(3);
     expect(getUnlockedArchetypes(100)).toContain('stone_fist_monk');
     expect(getUnlockedArchetypes(100)).not.toContain('ghost');
