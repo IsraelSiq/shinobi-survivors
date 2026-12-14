@@ -165,8 +165,19 @@ export type BossAttackId =
   | 'genjutsu_shadow_blink'
   | 'genjutsu_mirror_beam';
 
+export type EnemyArchetypeId =
+  | 'bandit'
+  | 'kunoichi'
+  | 'samurai'
+  | 'archer'
+  | 'stone_fist_monk'
+  | 'ghost'
+  | 'crow'
+  | 'oni_boss'
+  | 'rogue_cloak';
+
 export interface EnemyArchetype {
-  id: 'bandit' | 'kunoichi' | 'samurai' | 'oni_boss' | 'rogue_cloak';
+  id: EnemyArchetypeId;
   displayName?: string;
   textureKey: string;
   hp: number;

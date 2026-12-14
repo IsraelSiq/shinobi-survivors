@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { BossArchetypeId, ElementId, EnemyArchetype, SkillId } from './types';
+import type { BossArchetypeId, ElementId, EnemyArchetype, EnemyArchetypeId, SkillId } from './types';
 
 /**
  * Icon frame indices in `art_jutsu_icons` (64x64 spritesheet, 0..15).
@@ -93,6 +93,30 @@ export const ENEMY_ART_MAP: Record<EnemyArchetype['id'], CharacterArtSpec> = {
     anim: 'art_enemy_samurai_move',
     originX: 0.5,
     originY: 44 / 48,
+  },
+  archer: {
+    texture: 'art_enemy_archer',
+    anim: 'art_enemy_archer_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  stone_fist_monk: {
+    texture: 'art_enemy_stone_fist_monk',
+    anim: 'art_enemy_stone_fist_monk_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  ghost: {
+    texture: 'art_enemy_ghost',
+    anim: 'art_enemy_ghost_drift',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  crow: {
+    texture: 'art_enemy_crow_full',
+    anim: 'art_enemy_crow_walk_down',
+    originX: 0.5,
+    originY: 0.625,
   },
   oni_boss: {
     texture: 'art_boss_oni_samurai',
@@ -195,6 +219,125 @@ export function resolveBossArt(
     deathAnim: null,
     originX: spec.originX,
     originY: spec.originY,
+  };
+}
+
+export interface EnemyFullArtSpec {
+  texture: string;
+  idleAnim: string;
+  walkAnim: string;
+  walkRightAnim?: string;
+  walkUpAnim?: string;
+  attackAnim?: string;
+  specialAnim?: string;
+  fallbackTexture: string;
+  fallbackAnim: string;
+  originX: number;
+  originY: number;
+}
+
+export const ENEMY_FULL_ART_MAP: Partial<Record<EnemyArchetypeId, EnemyFullArtSpec>> = {
+  bandit: {
+    texture: 'art_enemy_ronin_full',
+    idleAnim: 'art_enemy_ronin_idle_down',
+    walkAnim: 'art_enemy_ronin_walk_down',
+    walkRightAnim: 'art_enemy_ronin_walk_right',
+    walkUpAnim: 'art_enemy_ronin_walk_up',
+    fallbackTexture: 'art_enemy_ronin',
+    fallbackAnim: 'art_enemy_ronin_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  archer: {
+    texture: 'art_enemy_archer_full',
+    idleAnim: 'art_enemy_archer_idle_down',
+    walkAnim: 'art_enemy_archer_walk_down',
+    attackAnim: 'art_enemy_archer_attack_down',
+    fallbackTexture: 'art_enemy_archer',
+    fallbackAnim: 'art_enemy_archer_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  stone_fist_monk: {
+    texture: 'art_enemy_stone_fist_monk_full',
+    idleAnim: 'art_enemy_stone_fist_monk_idle_down',
+    walkAnim: 'art_enemy_stone_fist_monk_walk_down',
+    attackAnim: 'art_enemy_stone_fist_monk_attack_down',
+    fallbackTexture: 'art_enemy_stone_fist_monk',
+    fallbackAnim: 'art_enemy_stone_fist_monk_move',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  ghost: {
+    texture: 'art_enemy_ghost_full',
+    idleAnim: 'art_enemy_ghost_idle_down',
+    walkAnim: 'art_enemy_ghost_walk_down',
+    attackAnim: 'art_enemy_ghost_attack_down',
+    fallbackTexture: 'art_enemy_ghost',
+    fallbackAnim: 'art_enemy_ghost_drift',
+    originX: 0.5,
+    originY: 44 / 48,
+  },
+  crow: {
+    texture: 'art_enemy_crow_full',
+    idleAnim: 'art_enemy_crow_idle_down',
+    walkAnim: 'art_enemy_crow_walk_down',
+    specialAnim: 'art_enemy_crow_special',
+    fallbackTexture: 'art_summon_crow',
+    fallbackAnim: 'art_summon_crow_fly',
+    originX: 0.5,
+    originY: 0.625,
+  },
+};
+
+export interface ResolvedEnemyArt {
+  isFullSheet: boolean;
+  texture: string;
+  idleAnim: string;
+  walkAnim: string;
+  walkRightAnim: string | null;
+  walkUpAnim: string | null;
+  attackAnim: string | null;
+  specialAnim: string | null;
+  originX: number;
+  originY: number;
+}
+
+export function resolveEnemyArt(
+  scene: Phaser.Scene,
+  enemyId: EnemyArchetypeId,
+  proceduralFallbackKey: string
+): ResolvedEnemyArt {
+  const full = ENEMY_FULL_ART_MAP[enemyId];
+  if (full && scene.textures.exists(full.texture)) {
+    return {
+      isFullSheet: true,
+      texture: full.texture,
+      idleAnim: full.idleAnim,
+      walkAnim: full.walkAnim,
+      walkRightAnim: full.walkRightAnim ?? null,
+      walkUpAnim: full.walkUpAnim ?? null,
+      attackAnim: full.attackAnim ?? null,
+      specialAnim: full.specialAnim ?? null,
+      originX: full.originX,
+      originY: full.originY,
+    };
+  }
+  const legacy = ENEMY_ART_MAP[enemyId];
+  const fallbackTex = full ? full.fallbackTexture : legacy.texture;
+  const fallbackAnim = full ? full.fallbackAnim : legacy.anim;
+  const tex = resolveTextureKey(scene, fallbackTex, proceduralFallbackKey);
+  return {
+    isFullSheet: false,
+    texture: tex,
+    idleAnim: fallbackAnim,
+    walkAnim: fallbackAnim,
+    walkRightAnim: null,
+    walkUpAnim: null,
+    attackAnim: null,
+    specialAnim: null,
+    originX: legacy.originX,
+    originY: legacy.originY,
   };
 }
 
