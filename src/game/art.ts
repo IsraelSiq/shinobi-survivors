@@ -374,12 +374,67 @@ export function resolveTextureKey(scene: Phaser.Scene, artKey: string, fallbackK
   return scene.textures.exists(artKey) ? artKey : fallbackKey;
 }
 
-export function playAnimSafe(sprite: Phaser.GameObjects.Sprite, animKey: string): void {
+export interface PlayerAnimInput {
+  isDodging: boolean;
+  isAttacking: boolean;
+  isMoving: boolean;
+  moveX: number;
+  moveY: number;
+  dodgeDirX: number;
+  attackFlipX: boolean;
+  lastMoveDirX: number;
+  lastMoveDirY: number;
+}
+
+export interface PlayerAnimDecision {
+  anim:
+    | 'art_shinobi_dash'
+    | 'art_shinobi_attack'
+    | 'art_shinobi_run_right'
+    | 'art_shinobi_run_up'
+    | 'art_shinobi_run_down'
+    | 'art_shinobi_idle_down';
+  flipX: boolean;
+}
+
+/**
+ * Resolves the protagonist's sprite animation and horizontal flip state.
+ * Priority: dash > attack/cast > 8-frame directional run > blue-outfit idle_down
+ * (avoiding legacy art_shinobi_idle_right / art_shinobi_idle_up frames until new directional idles arrive).
+ */
+export function resolvePlayerAnimState(input: PlayerAnimInput): PlayerAnimDecision {
+  if (input.isDodging) {
+    const dirX = input.dodgeDirX !== 0 ? input.dodgeDirX : input.lastMoveDirX;
+    return { anim: 'art_shinobi_dash', flipX: dirX < 0 };
+  }
+
+  if (input.isAttacking) {
+    return { anim: 'art_shinobi_attack', flipX: input.attackFlipX };
+  }
+
+  if (input.isMoving) {
+    if (Math.abs(input.moveX) >= Math.abs(input.moveY)) {
+      return { anim: 'art_shinobi_run_right', flipX: input.moveX < 0 };
+    }
+    return {
+      anim: input.moveY < 0 ? 'art_shinobi_run_up' : 'art_shinobi_run_down',
+      flipX: false,
+    };
+  }
+
+  return { anim: 'art_shinobi_idle_down', flipX: false };
+}
+
+export function playAnimSafe(
+  sprite: Phaser.GameObjects.Sprite,
+  animKey: string,
+  ignoreIfPlaying = true
+): void {
   const anim = sprite.scene.anims.get(animKey);
   if (!anim || anim.frames.length === 0) return;
   if (sprite.texture.key !== anim.frames[0].textureKey) return;
-  if (sprite.anims.currentAnim?.key === animKey && sprite.anims.isPlaying) return;
-  sprite.play(animKey, true);
+  if (ignoreIfPlaying && sprite.anims.currentAnim?.key === animKey && sprite.anims.isPlaying) return;
+  sprite.play(animKey, ignoreIfPlaying);
 }
 
 export function spawnArtVfx(

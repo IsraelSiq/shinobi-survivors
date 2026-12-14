@@ -7,6 +7,7 @@ import {
   playAnimSafe,
   resolveBossArt,
   resolveEnemyArt,
+  resolvePlayerAnimState,
   resolveTextureKey,
   spawnArtVfx,
   type ResolvedBossArt,
@@ -319,6 +320,9 @@ export class GameScene extends Phaser.Scene {
   private dodgeEndAtMs = 0;
   private dodgeDir = new Phaser.Math.Vector2(1, 0);
   private lastMoveDir = new Phaser.Math.Vector2(1, 0);
+  private playerAttackAnimUntilMs = 0;
+  private playerAttackPriorityUntilMs = 0;
+  private playerAttackFlipX = false;
   private nextEnemyUid = 1;
 
   // HUD & overlays (camera-fixed directly on scene so hit-testing matches screen coords)
@@ -882,6 +886,9 @@ export class GameScene extends Phaser.Scene {
     this.pendingGuaranteedTriple = false;
     this.bossSpawnCount = 0;
     this.playerSlowUntilMs = 0;
+    this.playerAttackAnimUntilMs = 0;
+    this.playerAttackPriorityUntilMs = 0;
+    this.playerAttackFlipX = false;
     this.isFiringUltimate = false;
     this.castController.reset();
     this.playerStatus.clear();
@@ -1198,6 +1205,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private triggerPlayerAttackAnim(
+    durationMs = 340,
+    overrideWhileMoving = true,
+    targetX?: number
+  ): void {
+    const endAt = this.elapsedMs + durationMs;
+    this.playerAttackAnimUntilMs = Math.max(this.playerAttackAnimUntilMs, endAt);
+    if (overrideWhileMoving) {
+      this.playerAttackPriorityUntilMs = Math.max(this.playerAttackPriorityUntilMs, endAt);
+    }
+    if (typeof targetX === 'number' && Math.abs(targetX - this.player.x) > 4) {
+      this.playerAttackFlipX = targetX < this.player.x;
+    } else {
+      this.playerAttackFlipX = this.lastMoveDir.x < 0;
+    }
+  }
+
   private updateMovement(): void {
     if (
       Phaser.Input.Keyboard.JustDown(this.keys.SPACE) ||
@@ -1210,7 +1234,25 @@ export class GameScene extends Phaser.Scene {
       const speed = this.stats.moveSpeed * PLAYER_BASE.dodgeSpeedMultiplier;
       this.player.setVelocity(this.dodgeDir.x * speed, this.dodgeDir.y * speed);
       this.player.setAlpha(0.55);
+      const dashDecision = resolvePlayerAnimState({
+        isDodging: true,
+        isAttacking: false,
+        isMoving: true,
+        moveX: this.dodgeDir.x,
+        moveY: this.dodgeDir.y,
+        dodgeDirX: this.dodgeDir.x,
+        attackFlipX: this.playerAttackFlipX,
+        lastMoveDirX: this.lastMoveDir.x,
+        lastMoveDirY: this.lastMoveDir.y,
+      });
+      this.player.setFlipX(dashDecision.flipX);
+      this.player.anims.timeScale = Math.max(1, 340 / PLAYER_BASE.dodgeDurationMs);
+      playAnimSafe(this.player, dashDecision.anim);
       return;
+    }
+
+    if (this.player.anims.timeScale !== 1) {
+      this.player.anims.timeScale = 1;
     }
 
     this.player.setAlpha(this.elapsedMs < this.invulnUntilMs ? 0.6 : 1);
@@ -1231,25 +1273,28 @@ export class GameScene extends Phaser.Scene {
       my /= len;
     }
 
-    if (mx !== 0 || my !== 0) {
+    const isMoving = mx !== 0 || my !== 0;
+    if (isMoving) {
       this.lastMoveDir.set(mx, my).normalize();
-      if (Math.abs(mx) >= Math.abs(my)) {
-        this.player.setFlipX(mx < 0);
-        playAnimSafe(this.player, 'art_shinobi_run_right');
-      } else {
-        this.player.setFlipX(false);
-        playAnimSafe(this.player, my < 0 ? 'art_shinobi_run_up' : 'art_shinobi_run_down');
-      }
-    } else {
-      const dir = this.lastMoveDir;
-      if (Math.abs(dir.x) >= Math.abs(dir.y)) {
-        this.player.setFlipX(dir.x < 0);
-        playAnimSafe(this.player, 'art_shinobi_idle_right');
-      } else {
-        this.player.setFlipX(false);
-        playAnimSafe(this.player, dir.y < 0 ? 'art_shinobi_idle_up' : 'art_shinobi_idle_down');
-      }
     }
+
+    const isAttacking =
+      this.elapsedMs < this.playerAttackAnimUntilMs &&
+      (!isMoving || this.elapsedMs < this.playerAttackPriorityUntilMs);
+
+    const animDecision = resolvePlayerAnimState({
+      isDodging: false,
+      isAttacking,
+      isMoving,
+      moveX: mx,
+      moveY: my,
+      dodgeDirX: this.dodgeDir.x,
+      attackFlipX: this.playerAttackFlipX,
+      lastMoveDirX: this.lastMoveDir.x,
+      lastMoveDirY: this.lastMoveDir.y,
+    });
+    this.player.setFlipX(animDecision.flipX);
+    playAnimSafe(this.player, animDecision.anim);
 
     const slowMult = this.elapsedMs < this.playerSlowUntilMs ? 0.62 : 1;
     const statusMoveMult = this.playerStatus.getMoveSpeedMultiplier(this.elapsedMs);
@@ -1270,6 +1315,10 @@ export class GameScene extends Phaser.Scene {
     this.dodgeEndAtMs = this.elapsedMs + PLAYER_BASE.dodgeDurationMs;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.dodgeEndAtMs + 140);
     this.dodgeDir.copy(this.lastMoveDir);
+    const dashFlipX = this.dodgeDir.x !== 0 ? this.dodgeDir.x < 0 : this.lastMoveDir.x < 0;
+    this.player.setFlipX(dashFlipX);
+    this.player.anims.timeScale = Math.max(1, 340 / PLAYER_BASE.dodgeDurationMs);
+    playAnimSafe(this.player, 'art_shinobi_dash', false);
     const startX = this.player.x;
     const startY = this.player.y;
 
@@ -2576,10 +2625,13 @@ export class GameScene extends Phaser.Scene {
     completed: CastCompletion<{ lvl?: number; ult?: ReturnType<typeof getUltimateDefinition> }>
   ): void {
     const lvl = completed.payload?.lvl ?? 1;
+    if (completed.abilityId === 'kunai') {
+      this.fireKunai(lvl);
+      return;
+    }
+    const nearest = this.findNearestEnemy(Math.round(760 * this.getRangeMult()));
+    this.triggerPlayerAttackAnim(340, true, nearest?.x);
     switch (completed.abilityId) {
-      case 'kunai':
-        this.fireKunai(lvl);
-        break;
       case 'taijutsu_kick':
         this.withSkillPassives('taijutsu_kick', () => this.triggerTaijutsuKick(lvl));
         break;
@@ -2847,6 +2899,8 @@ export class GameScene extends Phaser.Scene {
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextFusionMs[id] = this.elapsedMs + cooldown;
       const dmg = Math.round(this.getFusionBaseDamage(id) * (1 + (lvl - 1) * 0.16) * synergy);
+      const nearest = this.findNearestEnemy(Math.round(760 * this.getRangeMult()));
+      this.triggerPlayerAttackAnim(340, true, nearest?.x);
       this.withSkillPassives(id, () => this.castFusion(id, lvl, isFinal, dmg));
     }
   }
@@ -2865,6 +2919,8 @@ export class GameScene extends Phaser.Scene {
               : 10000;
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextAnbuMs[id] = this.elapsedMs + cooldown;
+      const nearest = this.findNearestEnemy(Math.round(760 * this.getRangeMult()));
+      this.triggerPlayerAttackAnim(340, true, nearest?.x);
       this.withSkillPassives(id, () => this.castAnbuSkill(id, lvl));
     }
   }
@@ -3144,6 +3200,8 @@ export class GameScene extends Phaser.Scene {
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextTripleFusionMs[id] = this.elapsedMs + cooldown;
       const dmg = Math.round(88 * (1 + (lvl - 1) * 0.18) * synergy);
+      const nearest = this.findNearestEnemy(Math.round(760 * this.getRangeMult()));
+      this.triggerPlayerAttackAnim(340, true, nearest?.x);
       this.withSkillPassives(id, () => this.castTripleFusion(id, lvl, isFinal, dmg));
     }
   }
@@ -4082,6 +4140,7 @@ export class GameScene extends Phaser.Scene {
 
   private fireKunai(lvl: number): void {
     const target = this.findNearestEnemy(Math.round(680 * this.getRangeMult()));
+    this.triggerPlayerAttackAnim(340, false, target?.x);
     const baseAngle = target
       ? Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y)
       : Math.atan2(this.lastMoveDir.y, this.lastMoveDir.x);
