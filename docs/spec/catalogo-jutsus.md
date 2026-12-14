@@ -12,7 +12,7 @@ Detalha as seções 1 a 5 do [GDD](../gdd-patentes-elementos.md): regras de card
 | **Jutsu ativo** (Taijutsu, Genjutsu, Ninjutsu, Elemental, Fusão, Especial) | Chute Furacão, Bola de Fogo | **Sim — slot de jutsu** | Nv. 10 |
 | **Passiva** | Corpo de Aço, Ímã de Chakra | Slot de passiva *(ver decisão D1)* | Nv. 10 |
 | **Buff** (bônus temporário/condicional evoluível) | Poderes Oculares | Slot especial (ver [Cards Especiais](cards-especiais.md)) | Nv. 10 |
-| **Afinidade Elemental** (passiva do elemento) | Afinidade de Fogo → Queimadura | Não (vem da escolha de elemento) | Nv. 10 |
+| **Afinidade Elemental** (passiva do elemento) | Afinidade de Fogo → Queimadura | Não (vem da descoberta automática de elemento) | Nv. 10 |
 | **Pacto de Invocação** | Pacto do Sapo | Slot de pacto (1 por run) | Nv. 10 → Modo Sábio |
 | **Card de reserva** | Pílula de Chakra | Não (efeito imediato) | — |
 
@@ -38,13 +38,13 @@ Valores do GDD. Os slots de passiva são uma **proposta** desta spec (decisão D
 5. Itens no **Nv. 10** saem do pool.
 6. Se o pool tiver menos de 3 cards válidos, completa com **cards de reserva**: *Pílula de Chakra* (cura 30% do HP), *Pergaminho de XP* (+50% da XP do nível atual) e *Bolsa de Ryō* (moedas para a Vila Shinobi; inativo até a Vila existir).
 7. **Peso de oferta:** evoluções de itens já equipados têm peso 1,5× sobre itens novos, para evitar builds que nunca crescem. *(balancear)*
-8. No level-up que **muda de patente**, o primeiro card exibido é a escolha de elemento (Genin, Jounin, Kage) ou um card garantido do novo tier (Chunin, Anbu).
+8. No level-up que **muda de patente**, Genin (Lvl 8), Jounin (Lvl 25) e Kage (Lvl 80) disparam automaticamente a descoberta elemental antes da oferta de cards; transições elegíveis também podem oferecer cards garantidos do novo tier (Anbu, Fusão Dupla ou Fusão Tripla).
 
 ### 1.4 Descoberta natural de elemento
 
-- No **Lvl 8 (Genin)**, **Lvl 25 (Jounin)** e **Lvl 80 (Kage)**, o jogador descobre automaticamente um novo elemento básico (sorteio seedado por run, sem escolha livre).
+- No **Lvl 8 (Genin)**, **Lvl 25 (Jounin)** e **Lvl 80 (Kage)**, o jogador descobre automaticamente um novo elemento básico (sorteio determinístico seedado por run entre os elementos ainda não descobertos, sem escolha livre).
 - As passivas elementais são ativadas temporariamente ao usar habilidades compatíveis (`src/game/passives.ts`), e fusões disparam simultaneamente as passivas de seus elementos de origem.
-- A janela "Lvl 8–10" do GDD vira esta regra: o modal abre no Lvl 8. Se o jogador fechar sem escolher *(decisão D2)*, ele reabre no Lvl 9 e é obrigatório no Lvl 10.
+- Não há modal de escolha nem adiamento (a janela "Lvl 8–10" foi substituída): `discoverNextElement` (`src/game/upgrades.ts`) realiza a descoberta imediatamente ao atingir o nível da patente e exibe o banner de afinidade descoberta (`GameScene.ts`).
 
 ### 1.5 Curva padrão de evolução (Nv. 1 → 10)
 
@@ -262,10 +262,10 @@ interface CardDefinition {
 | # | Pergunta | Recomendação |
 | :--- | :--- | :--- |
 | D1 | As passivas têm slots próprios ou dividem o "Limite de Jutsus"? | Slots próprios (tabela §1.2). Dividir com 1 slot no Aprendiz trava o começo da run. |
-| D2 | O jogador pode adiar a escolha do 1º elemento (janela Lvl 8–10)? | Sim, até o Lvl 10. Se não fizer sentido no playtest, a escolha vira obrigatória no Lvl 8. |
+| D2 | O jogador escolhe ou pode adiar o 1º elemento (janela Lvl 8–10)? | **Resolvida na `main`:** substituída pela descoberta natural automática (sorteio seedado por run) exatamente nos níveis 8 (Genin), 25 (Jounin) e 80 (Kage), sem modal de escolha. |
 | D3 | Bola de Fogo e Raio em Cadeia (MVP) continuam neutros no Aprendiz? | Continuam no Aprendiz com *tag* de elemento. Se o jogador escolhe esse elemento, eles ganham a passiva. |
 | D4 | A fusão ocupa slot novo ou consome os jutsus de origem? | Ocupa slot novo, mais simples e coerente com o compromisso. |
 | D5 | O pacto de invocação ocupa slot de jutsu? | Não: tem Slot de Pacto próprio (1 por run), porque vem de evento raro. |
 | D6 | O Modo Sábio ativa sozinho ou manualmente? | Automático no mobile e opcional no desktop (configuração). |
 | D7 | Valores dos slots Anbu/Kage ("6*", "6–7*") | Anbu 6, Kage 6 + 1 slot exclusivo da Fusão Tripla. |
-| D8 | Duração alvo da run para alcançar Kage | Ver backlog SS-140: com a curva atual de XP, o Lvl 60 exige ~127 mil de XP (~8.500 abates), longo demais para uma run de 30 min. |
+| D8 | Duração alvo da run para alcançar Kage (**Lvl 80**) | Ver backlog SS-140: na curva `xpForLevel` atual (`src/game/upgrades.ts`), o Lvl 80 exige ~126 mil de XP acumulado (e o Lvl 25, ~10,2 mil); calibrado para run longa mantendo o 3º elemento exclusivo de Kage. |

@@ -2,7 +2,7 @@
 
 Referência de arte dos inimigos e chefes de Shinobi Survivors. Prepara a Fase 0 ([#19](https://github.com/IsraelSiq/shinobi-survivors/issues/19)) e a Fase 4 ([#23](https://github.com/IsraelSiq/shinobi-survivors/issues/23)). Siga primeiro as regras gerais de [`art-direction.md`](art-direction.md): estilo Anime 2D HD, densidade 2×, paleta, grade, âncoras e pipeline. Este documento só detalha os inimigos.
 
-Este documento não altera nenhum sprite nem nada em `src/`. O inventário reflete `main` depois do PR #18 (pacote Anime 2D HD 2×).
+Este documento não altera nenhum sprite nem nada em `src/`. O inventário reflete `main` após a integração das folhas `_full` e dos arquétipos de inimigos e chefes (PRs #28, #30 e #31).
 
 ## 1. Inventário atual
 
@@ -10,25 +10,27 @@ Este documento não altera nenhum sprite nem nada em `src/`. O inventário refle
 
 | Inimigo | Textura (`pack.json`) | Arquivo | Grade / frame | Animação (`anims.json`) | Usado no jogo |
 |---|---|---|---|---|---|
-| Ronin (shinobi básico, id `bandit`) | `art_enemy_ronin` | `characters/enemy_ronin.png` (384×96) | 4×1, 96×96 | `art_enemy_ronin_move` 0–3, 8 fps, loop | Sim, via `ENEMY_ART_MAP.bandit` |
-| Kunoichi | `art_enemy_kunoichi` | `characters/enemy_kunoichi.png` (384×96) | 4×1, 96×96 | `art_enemy_kunoichi_move` 0–3, 8 fps, loop | Sim |
-| Samurai | `art_enemy_samurai` | `characters/enemy_samurai.png` (384×96) | 4×1, 96×96 | `art_enemy_samurai_move` 0–3, 8 fps, loop | Sim |
-| Arqueiro | `art_enemy_archer` | `characters/enemy_archer.png` (384×96) | 4×1, 96×96 | `art_enemy_archer_move` 0–3, 8 fps, loop | **Não**: carregado, sem arquétipo |
-| Monge de Pedra | `art_enemy_stone_fist_monk` | `characters/enemy_stone_fist_monk.png` (384×96) | 4×1, 96×96 | `art_enemy_stone_fist_monk_move` 0–3, 8 fps, loop | **Não**: carregado, sem arquétipo |
-| Fantasma / Espectro | `art_enemy_ghost` | `characters/enemy_ghost.png` (384×96) | 4×1, 96×96 | `art_enemy_ghost_drift` 0–3, 6 fps, loop | **Não**: carregado, sem arquétipo |
-| Corvo | — (só `art_summon_crow`, aliado) | `characters/summon_crow.png` (512×128) | 4×1, 128×128 | `art_summon_crow_fly` 0–3, 8 fps, loop | Não, nem como invocação |
-| Lobo | — (só `art_summon_wolf`, aliado) | `characters/summon_wolf.png` (512×128) | 4×1, 128×128 | `art_summon_wolf_run` 0–3, 8 fps, loop | Não, nem como invocação |
-| Chefe Oni Samurai (`oni_boss`) | `art_boss_oni_samurai` | `characters/boss_oni_samurai.png` (704×352) | 4×2, 176×176 | `_ready` 0–3, 7 fps, loop; `_attack` 4–7, 10 fps, uma vez | Só `_ready`; `_attack` não é tocada |
-| Chefe Mestre do Genjutsu (`rogue_cloak`) | `art_boss_genjutsu_master` | `characters/boss_genjutsu_master.png` (704×352) | 4×2, 176×176 | `_float` 0–3, 7 fps, loop; `_cast` 4–7, 10 fps, uma vez | Só `_float`; `_cast` não é tocada |
+| Ronin (shinobi básico, id `bandit`) | `art_enemy_ronin_full` *(fallback: `art_enemy_ronin`)* | `characters/enemies/enemy_ronin_full.png` (960×288) · legado `characters/enemy_ronin.png` (384×96) | 10×3, 96×96 *(legado 4×1)* | `_idle_down`/`_right`/`_up`, `_walk_down`/`_right`/`_up` *(legado `_move`)* | **Sim**, via `ENEMY_FULL_ART_MAP.bandit` (com fallback legado) |
+| Kunoichi (`kunoichi`) | `art_enemy_kunoichi` | `characters/enemy_kunoichi.png` (384×96) | 4×1, 96×96 | `art_enemy_kunoichi_move` 0–3, 8 fps, loop | **Sim**, via `ENEMY_ART_MAP.kunoichi` (sem folha `_full`) |
+| Samurai (`samurai`) | `art_enemy_samurai` | `characters/enemy_samurai.png` (384×96) | 4×1, 96×96 | `art_enemy_samurai_move` 0–3, 8 fps, loop | **Sim**, via `ENEMY_ART_MAP.samurai` (sem folha `_full`) |
+| Arqueiro Shinobi (`archer`) | `art_enemy_archer_full` *(fallback: `art_enemy_archer`)* | `characters/enemies/enemy_archer_full.png` (384×288) · legado `characters/enemy_archer.png` (384×96) | 4×3, 96×96 *(legado 4×1)* | `_idle_down`, `_walk_down`, `_attack_down` *(legado `_move`)* | **Sim**, via `ENEMY_FULL_ART_MAP.archer` (`src/game/enemies.ts`) |
+| Monge de Pedra (`stone_fist_monk`) | `art_enemy_stone_fist_monk_full` *(fallback: `art_enemy_stone_fist_monk`)* | `characters/enemies/enemy_stone_fist_monk_full.png` (384×288) · legado `characters/enemy_stone_fist_monk.png` (384×96) | 4×3, 96×96 *(legado 4×1)* | `_idle_down`, `_walk_down`, `_attack_down` *(legado `_move`)* | **Sim**, via `ENEMY_FULL_ART_MAP.stone_fist_monk` (`src/game/enemies.ts`) |
+| Fantasma / Espectro (`ghost`) | `art_enemy_ghost_full` *(fallback: `art_enemy_ghost`)* | `characters/enemies/enemy_ghost_full.png` (384×288) · legado `characters/enemy_ghost.png` (384×96) | 4×3, 96×96 *(legado 4×1)* | `_idle_down`, `_walk_down`, `_attack_down` *(legado `_drift`)* | **Sim**, via `ENEMY_FULL_ART_MAP.ghost` (`src/game/enemies.ts`) |
+| Corvo Espião (`crow`) | `art_enemy_crow_full` *(fallback: `art_summon_crow`)* | `characters/enemies/enemy_crow_full.png` (384×288) · aliado `characters/summon_crow.png` (512×128) | 4×3, 96×96 *(aliado 4×1, 128×128)* | `_idle_down`, `_walk_down`, `_special` *(aliado `_fly`)* | **Sim**, via `ENEMY_FULL_ART_MAP.crow` (`src/game/enemies.ts`) |
+| Lobo | — (só `art_summon_wolf`, aliado) | `characters/summon_wolf.png` (512×128) | 4×1, 128×128 | `art_summon_wolf_run` 0–3, 8 fps, loop | Não como inimigo (sem arquétipo inimigo) |
+| Chefe Oni Samurai (`oni_boss`) | `art_boss_oni_samurai_full` *(fallback: `art_boss_oni_samurai`)* | `characters/enemies/boss_oni_samurai_full.png` (704×704) · legado `characters/boss_oni_samurai.png` (704×352) | 4×4, 176×176 *(legado 4×2)* | `_idle`, `_attack_sword`, `_special_slam`, `_hit`, `_death` *(legado `_ready`, `_attack`)* | **Sim**, via `BOSS_FULL_ART_MAP.oni_boss` (`_idle`, `_attack_sword`, `_special_slam`, `_death`; `_hit` não tocado) |
+| Chefe Mestre do Genjutsu (`rogue_cloak`) | `art_boss_genjutsu_master_full` *(fallback: `art_boss_genjutsu_master`)* | `characters/enemies/boss_genjutsu_master_full.png` (704×704) · legado `characters/boss_genjutsu_master.png` (704×352) | 4×4, 176×176 *(legado 4×2)* | `_idle`, `_attack_barrage`, `_special_teleport`, `_hit`, `_death` *(legado `_float`, `_cast`)* | **Sim**, via `BOSS_FULL_ART_MAP.rogue_cloak` (`_idle`, `_attack_barrage`, `_special_teleport`, `_death`; `_hit` não tocado) |
+| Chefe Besta de Caudas | `art_boss_tailed_beast_full` | `characters/enemies/boss_tailed_beast_full.png` (896×896) | 4×4, 224×224 | `_idle`, `_attack_claw`, `_special_blast`, `_hit`, `_death` | **Não**: carregado (Seção 5), sem arquétipo em `src/` |
+| Chefe Besta de Dez Caudas | `art_boss_ten_tails_beast_full` | `characters/enemies/boss_ten_tails_beast_full.png` (1024×1024) | 4×4, 256×256 | `_idle`, `_attack_slam`, `_special_beam`, `_hit`, `_death` | **Não**: carregado (Seção 5), sem arquétipo em `src/` |
 
 Comportamento atual do código (somente leitura):
 
-- `ENEMY_ART_MAP` (`src/game/art.ts`) mapeia só `bandit`, `kunoichi`, `samurai`, `oni_boss` e `rogue_cloak`. `EnemyArchetype['id']` (`src/game/types.ts`) não tem Arqueiro, Monge, Espectro, Corvo nem Lobo.
-- Todas as folhas de inimigo têm **uma única direção**: frente/baixo em 3/4. O jogo só espelha com `setFlipX(player.x < enemy.x)`, sem linhas para lado e costas.
-- **Hit**: não há frames. O feedback é `setTintFill(0xffffff)` por 85 ms, e os números de dano mudam de cor por elemento.
-- **Death**: não há frames nem VFX. `damageEnemy` chama `enemy.destroy()` e solta orbe e pickup no mesmo quadro.
-- **Ataque dos chefes**: os 8 golpes (`difficulty.ts`) usam formas geométricas, texto e `proj_fireball` com tint. Nenhum golpe toca `_attack` ou `_cast`.
-- Corvo e Lobo existem só como invocações aliadas em perfil lateral (128×128, âncoras (64,68) e (64,114)). O Corvo tem pergaminho dourado na pata; o Lobo tem listras laranja e lenço vermelho. Sem um redesenho, não servem como inimigos.
+- `EnemyArchetypeId` (`src/game/types.ts`) e `ENEMY_ART_MAP` (`src/game/art.ts`) incluem `bandit`, `kunoichi`, `samurai`, `archer`, `stone_fist_monk`, `ghost`, `crow`, `oni_boss` e `rogue_cloak`. Apenas o Lobo (e os dois chefes Besta de Caudas / Besta de Dez Caudas) seguem sem arquétipo em `src/`.
+- `resolveEnemyArt` prioriza `ENEMY_FULL_ART_MAP` (`bandit`, `archer`, `stone_fist_monk`, `ghost`, `crow`) e mantém as folhas legadas como fallback. O Ronin (`bandit`) usa caminhada em 3 direções (`_walk_down`, `_walk_right`, `_walk_up`) com `setFlipX`; os demais inimigos usam frente em 3/4 com espelhamento horizontal.
+- **Hit**: feedback por `setTintFill(0xffffff)` em `damageEnemy` (`GameScene.ts`) e números de dano coloridos por elemento. Inimigos comuns não têm frames de hit; nos chefes `_hit` está nas folhas `_full` e em `BOSS_FULL_ART_MAP`, mas não é disparado pelo `GameScene`.
+- **Death**: inimigos comuns chamam `enemy.destroy()` no mesmo quadro sem animação própria; chefes (`oni_boss` e `rogue_cloak`) reproduzem `deathAnim` (`_death` da folha `_full`) em um sprite temporário após `enemy.destroy()`.
+- **Ataque dos chefes**: os 8 golpes (`src/game/bosses.ts`) seguem o ciclo em 4 etapas (`prepare → telegraph → execute → recover`) e tocam `attackAnim` ou `specialAnim` da folha `_full` (ou `_attack` / `_cast` no fallback) em `execute_triggered`, retornando a `idleAnim` em `recovery_started`.
+- **Corvo e Lobo**: o Corvo Espião já usa folha inimiga própria (`art_enemy_crow_full`, 96×96), mantendo `art_summon_crow` apenas como fallback; apenas o Lobo permanece somente como sprite aliado (`art_summon_wolf`, 128×128).
 
 ### 1.2 Matriz de animações: existe / falta
 
@@ -36,18 +38,19 @@ Legenda: ✅ existe e é usado · ⚠️ existe, mas não é usado ou só cobre 
 
 | Inimigo | Idle | Walk | Attack | Hit | Death | Special |
 |---|---|---|---|---|---|---|
-| Ronin | ❌ | ✅ 4f, frente (`_move`) | ❌ | ❌ (tint branco) | ❌ (`destroy`) | ❌ |
-| Kunoichi | ❌ | ✅ 4f, frente | ❌ | ❌ | ❌ | ❌ |
-| Samurai | ❌ | ✅ 4f, frente | ❌ | ❌ | ❌ | ❌ |
-| Arqueiro | ❌ | ⚠️ 4f, frente, sem uso | ❌ (disparo) | ❌ | ❌ | ❌ (projétil flecha) |
-| Monge de Pedra | ❌ | ⚠️ 4f, frente, sem uso | ❌ | ❌ | ❌ | ❌ |
-| Espectro | ❌ | ⚠️ 4f `_drift`, frente, sem uso | ❌ | ❌ | ❌ | ❌ (emboscada) |
-| Corvo (inimigo) | ❌ | ❌ (só voo aliado, lateral) | ❌ | ❌ | ❌ | ❌ (marcação) |
+| Ronin (`bandit`) | ✅ 4f (`_idle_down`; `_right`/`_up` na folha) | ✅ 6f, 3 dir (`_walk_down`/`_right`/`_up`) | ❌ | ❌ (tint branco) | ❌ (`destroy`) | ❌ |
+| Kunoichi | ❌ | ✅ 4f, frente (`_move`) | ❌ | ❌ | ❌ | ❌ |
+| Samurai | ❌ | ✅ 4f, frente (`_move`) | ❌ | ❌ | ❌ | ❌ |
+| Arqueiro (`archer`) | ✅ 4f, frente (`_idle_down`) | ✅ 4f, frente (`_walk_down`) | ✅ 4f, frente (`_attack_down`) | ❌ | ❌ | ❌ (flecha procedural) |
+| Monge de Pedra (`stone_fist_monk`) | ✅ 4f, frente (`_idle_down`) | ✅ 4f, frente (`_walk_down`) | ✅ 4f, frente (`_attack_down`) | ❌ | ❌ | ❌ |
+| Espectro (`ghost`) | ✅ 4f, frente (`_idle_down`) | ✅ 4f, frente (`_walk_down`) | ✅ 4f, frente (`_attack_down`) | ❌ | ❌ | ❌ (emboscada por alfa/fase) |
+| Corvo Espião (`crow`) | ✅ 4f, frente (`_idle_down`) | ✅ 4f, frente (`_walk_down`) | ❌ | ❌ | ❌ | ✅ 4f (`_special`, marcação) |
 | Lobo (inimigo) | ❌ | ❌ (só corrida aliada, lateral) | ❌ | ❌ | ❌ | ❌ |
-| Oni Samurai | ⚠️ `_ready` 4f, usado como idle e andar | ❌ | ⚠️ `_attack` 4f, sem uso | ❌ | ❌ | ⚠️ 1 genérico para 4 golpes |
-| Mestre do Genjutsu | ⚠️ `_float` 4f, usado como idle e andar | ❌ | ⚠️ `_cast` 4f, sem uso | ❌ | ❌ | ⚠️ 1 genérico para 4 golpes |
+| Oni Samurai (`oni_boss`) | ✅ 4f (`_idle`, também em movimento) | ❌ (reusa `_idle`) | ✅ 4f (`_attack_sword`) | ⚠️ 1f (`_hit`, não tocado) | ✅ 4f (`_death`) | ⚠️ 4f (`_special_slam`, compartilhado) |
+| Mestre do Genjutsu (`rogue_cloak`) | ✅ 4f (`_idle`, também em movimento) | ❌ (reusa `_idle`) | ✅ 4f (`_attack_barrage`) | ⚠️ 1f (`_hit`, não tocado) | ✅ 4f (`_death`) | ⚠️ 4f (`_special_teleport`, compartilhado) |
+| Besta de Caudas / Dez Caudas | ⚠️ `_idle` 4f (sem arquétipo) | ❌ | ⚠️ `_attack_*` 4f (sem arquétipo) | ⚠️ `_hit` 1f (sem arquétipo) | ⚠️ `_death` 4f (sem arquétipo) | ⚠️ `_special_*` 4f (sem arquétipo) |
 
-Resumo: existem 32 frames de inimigos, 6×4 de inimigos comuns e 2×8 de chefes. Faltam Idle, Attack, Hit e Death para todos, as direções lateral e costas, e as folhas de inimigo do Corvo e do Lobo. Também faltam um Special por golpe de chefe, o projétil de flecha e os VFX de morte e marcação.
+Resumo: 9 folhas `_full` já foram entregues (Seção 5) e 7 delas estão ativas no jogo (`bandit`, `archer`, `stone_fist_monk`, `ghost`, `crow`, `oni_boss` e `rogue_cloak`). Ainda faltam folhas `_full` para Kunoichi e Samurai, frames de Hit e Death para inimigos comuns, direções lateral e costas para Arqueiro/Monge/Espectro/Corvo, folha/arquétipo inimigo do Lobo, arquétipos para as Bestas de Caudas e VFX dedicados de inimigos (como `art_proj_arrow` e `art_vfx_crow_mark`).
 
 ### 1.3 Medidas reais (caixa do alfa > 40)
 
