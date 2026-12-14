@@ -2484,7 +2484,7 @@ export class GameScene extends Phaser.Scene {
       if (opts.slowMs) {
         enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + opts.slowMs);
       }
-      if (opts.burn && !enemy.isEventPillar) {
+      if (opts.burn && !enemy.isEventPillar && !this.activeSkillOnHitPassives.includes('burn')) {
         enemy.status.apply('burn', this.elapsedMs, {
           durationMs: 3000,
           resistance: {
