@@ -288,9 +288,15 @@ export function planWaveSpawns(input: WavePlanInput): WavePlanResult {
         const waveCap = getCategoryPerWaveCap(spec.category, difficulty.tier);
         if (runningCategoryCounts[spec.category] >= simCap) continue;
         if (waveCategoryCounts[spec.category] >= waveCap) continue;
-        // Preserve basic shinobi backbone: at most half of a multi-unit wave (rounded up to 1) may be specialists
+        // Preserve basic shinobi backbone: in multi-unit waves, never let specialists exhaust the wave
+        // without at least 1 basic shinobi, and keep specialists <= basics once 2+ enemies are planned.
         const specialistsSoFar = spawns.length - waveCategoryCounts.basic;
-        if (spawns.length >= 2 && specialistsSoFar >= Math.max(1, Math.floor(spawns.length / 2))) {
+        const wouldFinishWaveWithoutBasic =
+          waveCategoryCounts.basic === 0 &&
+          maxSpawnsThisWave >= 2 &&
+          (spawns.length + 1 >= maxSpawnsThisWave || remainingBudget - spec.cost < 1);
+        if (wouldFinishWaveWithoutBasic) continue;
+        if (spawns.length >= 1 && specialistsSoFar >= Math.max(1, waveCategoryCounts.basic)) {
           continue;
         }
       }
