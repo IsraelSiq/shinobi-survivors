@@ -9,26 +9,28 @@ O jogador começa apenas com a arma base (**Kunai**) e escolhe novos jutsus nos 
 | Nível | Patente | Limite de Jutsus | Desbloqueios |
 | :--- | :--- | :---: | :--- |
 | **1–7** | **Aprendiz** | 1 | Arma base (Kunai) + escolas iniciais (Taijutsu, Genjutsu, Ninjutsu básico) |
-| **8–10** | **Genin** | 2 | Escolhe o **1º Elemento** → ativa sua **Passiva Elemental** e libera jutsus nível Genin |
-| **15** | **Chunin** | 4 | Libera jutsus elementais avançados (tier Chunin) |
-| **25** | **Jounin** | 5 | Escolhe o **2º Elemento** → ativa a 2ª Passiva + **Fusão Dupla** e combinações entre habilidades e elementos |
-| **45** | **Anbu** | 6* | Libera técnicas de elite (alto impacto / utilidade tática) e potencializa as fusões ativas |
-| **60** | **Kage** | 6–7* | Escolhe o **3º Elemento** → libera **Fusão Tripla** (técnica suprema de 3 elementos) |
+| **8–14** | **Genin** | 2 | **Descoberta natural automática** do **1º Elemento** → libera jutsus e passiva temporária do elemento |
+| **15–24** | **Chunin** | 4 | Libera jutsus elementais avançados (tier Chunin) |
+| **25–44** | **Jounin** | 5 | **Descoberta natural automática** do **2º Elemento** → libera **Fusão Dupla** (disparando as duas passivas temporárias) |
+| **45–79** | **Anbu** | 6 | Libera 7 técnicas de elite (Anbu) e potencializa as Fusões Duplas ativas (+25% dano) |
+| **80+** | **Kage** | 7 | **Descoberta natural automática** do **3º Elemento** (exclusivo no Nv. 80) → libera **Fusão Tripla** no 7º slot (máx. 1 por run) |
 
-*\*Limites de Anbu/Kage sujeitos a balanceamento em playtest.*
+*\*A curva de XP foi calibrada para tornar o Nv. 80 alcançável em run longa, mantendo o 3º elemento estritamente exclusivo de Kage.*
 
 ### Regra de Evolução de Cards
 - **Teto de evolução:** habilidades ativas, passivas e buffs podem ser evoluídos até o **nível 10** (máximo de 10 cards por habilidade/passiva/buff).
 
-## 2. Os 5 Elementos Base e Suas Passivas
+## 2. Os 5 Elementos Base e Passivas Temporárias
 
-| Elemento | Passiva | Efeito sugerido |
+As passivas não são bônus passivos permanentes: elas são **ativadas temporariamente ao conjurar habilidades compatíveis**, com limite de acúmulo e resistências de chefes (`src/game/status.ts` e `src/game/passives.ts`). **Gelo** permanece como fusão (**Água + Vento**), nunca como 6º elemento; **Genjutsu** (Confusão em inimigos comuns) e **Taijutsu** (Guarda Física temporária) permanecem como escolas.
+
+| Elemento | Passiva temporária | Efeito em combate |
 | :--- | :--- | :--- |
-| **Fogo** | **Queimadura** | Inimigos atingidos sofrem dano contínuo (DoT) por 3s. |
-| **Água** | **Fluxo Vital** | Regeneração passiva de HP + redução leve na recarga da esquiva. |
-| **Terra** | **Pele de Rocha** | Redução percentual de dano recebido + escudo absorvedor que recarrega periodicamente. |
-| **Raio** | **Sobrecarga** | +Velocidade de ataque/recarga reduzida + chance de micro-atordoamento (0,5s). |
-| **Vento** | **Corte Aéreo** | +Velocidade de movimento, +alcance e +1 perfuração em projéteis. |
+| **Fogo** | **Queimadura** | Inimigos atingidos sofrem dano contínuo (DoT) empilhável até o teto de acúmulos. |
+| **Água** | **Fluxo Vital** | Regeneração temporária de HP ativada ao usar habilidades de Água/fusões com Água. |
+| **Terra** | **Pele de Rocha** | Redução temporária de dano recebido ao usar habilidades de Terra/fusões com Terra. |
+| **Raio** | **Eletrificação** | Marca inimigos atingidos e propaga arcos elétricos limitados a alvos próximos. |
+| **Vento** | **Mobilidade Aérea** | Bônus temporário de velocidade de movimento e esquiva ao usar habilidades de Vento. |
 
 ## 3. Fusões Duplas (Jounin — Nível 25)
 
@@ -47,9 +49,9 @@ Ao escolher o 2º elemento no nível 25, o jogador pode continuar evoluindo juts
 | **Terra + Raio** | **Explosão** | Ondas sísmicas explosivas que detonam alvos próximos em cadeia. |
 | **Vento + Raio** | **Tufão Elétrico** | Tornados eletrificados que percorrem a arena varrendo inimigos. |
 
-## 4. Fusões Triplas (Kage — Nível 60)
+## 4. Fusões Triplas (Kage — Nível 80)
 
-No nível 60, ao escolher o 3º elemento, o jogador desbloqueia a **Fusão Tripla** suprema:
+No **nível 80**, ao descobrir automaticamente o 3º elemento, o jogador desbloqueia a **Fusão Tripla** suprema no 7º slot exclusivo (máximo de 1 por run):
 
 - **Fogo + Terra + Vento → Poeira (Partícula):** feixe/zona geométrica de desintegração massiva com altíssimo dano em área.
 - **Demais combinações de 3 elementos → Técnica Suprema Kage:** combina os efeitos dos 3 elementos escolhidos (ex: *Água + Vento + Raio → Ciclone Glacial*; *Fogo + Água + Terra → Erupção Tectônica*; *Fogo + Terra + Raio → Meteoro Sísmico*).
@@ -74,6 +76,12 @@ Concluir um evento abre a oportunidade de receber **Cards Especiais** (pool raro
 - **Jutsus de Invocação:** pactos de criaturas evoluíveis até o Modo Sábio.
 - **Jutsus Proibidos:** técnicas raras de altíssimo impacto e risco/recompensa (ex: dano massivo com custo temporário de HP ou recarga longa).
 
-## 7. Meta-progressão — Vila Shinobi *(Em definição)*
+## 7. Combate Avançado: Conjuração, Chefes em 4 Etapas e Orçamento de Spawn
+
+- **Conjuração (`src/game/casting.ts`):** tempos independentes de conjuração, cooldown e recuperação por categoria de habilidade, com interrupções seletivas e card passivo **Selos Rápidos** (piso mínimo, nunca instantâneo).
+- **Chefes em 4 etapas (`src/game/bosses.ts`):** **Oni Samurai** e **Mestre do Genjutsu** executam 4 ataques especiais cada no ciclo **Preparação → Telegraph exato → Execução → Recuperação com janela de vulnerabilidade** (`+30%` a `+45%` de dano recebido).
+- **Arquétipos e Orçamento de Spawn (`src/game/enemies.ts` e `src/game/spawner.ts`):** 4 novos arquétipos (**Arqueiro Shinobi**, **Monge de Pedra**, **Espectro** e **Corvo Espião**) introduzidos gradualmente em 6 etapas sobre a base de shinobis básicos, com tabela configurável de custos e tetos simultâneos/por onda.
+
+## 8. Meta-progressão — Vila Shinobi *(Em definição)*
 
 Sistema de progressão entre runs (estruturas da vila, desbloqueio de shinobis/armas base e economia de moedas) a ser detalhado em próxima rodada de design.

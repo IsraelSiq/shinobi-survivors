@@ -1683,6 +1683,9 @@ export class GameScene extends Phaser.Scene {
       }
 
       // Sistema centralizado de status (Queimadura, Eletrificação, Veneno, etc.)
+      if (!enemy.status) {
+        enemy.status = new StatusContainer();
+      }
       const statusTicks = enemy.status.update(this.elapsedMs);
       for (const tick of statusTicks) {
         const scaledTick =
@@ -3498,19 +3501,32 @@ export class GameScene extends Phaser.Scene {
       }
       case 'fusion_lava': {
         const pools = isFinal ? 4 : 1 + Math.floor(lvl / 4);
+        const poolRadius = 70 + lvl * 4;
         for (let p = 0; p < pools; p++) {
           const target = p === 0 ? this.findDensestEnemy(range) ?? nearest : nearest;
           const ox = target ? target.x : this.player.x;
           const oy = target ? target.y : this.player.y;
+          const px = ox + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140));
+          const py = oy + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140));
+          // Impacto inicial da lava com aplicação imediata de Queimadura
+          this.spawnFusionBlast(px, py, poolRadius, 0xea580c, 0xfb923c);
+          this.applyAreaHit(px, py, poolRadius, Math.round((dmg + 4) * 0.8), 0xea580c, {
+            burn: true,
+          });
+          // Zona persistente de lava mantendo Queimadura nos inimigos atingidos
+          const lavaPassives: OnHitPassiveKind[] = this.activeSkillOnHitPassives.includes('burn')
+            ? [...this.activeSkillOnHitPassives]
+            : [...this.activeSkillOnHitPassives, 'burn'];
           this.addGroundZone(
             {
-              x: ox + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140)),
-              y: oy + (p === 0 ? 0 : Math.round((this.rng() * 2 - 1) * 140)),
-              radius: 70 + lvl * 4,
+              x: px,
+              y: py,
+              radius: poolRadius,
               damage: dmg + 4,
               color: 0xea580c,
               slowMs: 0,
               expiresAtMs: this.elapsedMs + 3200,
+              onHitPassives: lavaPassives,
             },
             0xfb923c
           );

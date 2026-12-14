@@ -146,4 +146,28 @@ describe('Fase 2 — Status centralizados e Passivas ativadas temporárias', () 
     expect(resBoss.confused).toBe(false);
     expect(bossEnemy.isConfused(200)).toBe(false);
   });
+
+  it('Fusão Lava aplica Queimadura tanto no impacto inicial quanto na zona persistente e Pilares de Selo processam status com segurança', () => {
+    const playerStatus = new StatusContainer();
+    const lavaTriggers = activatePassivesForSkill('fusion_lava', playerStatus, ['fogo', 'terra'], 1000);
+    expect(playerStatus.has('earth_defense', 1100)).toBe(true);
+    expect(lavaTriggers.onHitEffects).toContain('burn');
+
+    const enemyStatus = new StatusContainer();
+    // 1) Impacto inicial da Fusão Lava
+    applyOnHitPassiveEffects(lavaTriggers.onHitEffects, enemyStatus, 1000, { isBoss: false });
+    expect(enemyStatus.get('burn', 1050)?.stacks).toBe(1);
+
+    // 2) Tick da zona persistente de Lava (550ms depois) acumula Queimadura e gera DoT
+    applyOnHitPassiveEffects(lavaTriggers.onHitEffects, enemyStatus, 1550, { isBoss: false });
+    expect(enemyStatus.get('burn', 1600)?.stacks).toBe(2);
+    const ticks = enemyStatus.update(1700);
+    expect(ticks.some((t) => t.id === 'burn' && t.amount > 0)).toBe(true);
+
+    // 3) Pilar de Selo com StatusContainer inicializado processa update() sem erro
+    const pillarStatus = new StatusContainer();
+    expect(pillarStatus.update(1700)).toEqual([]);
+    pillarStatus.apply('burn', 1700, { resistance: { isBoss: false } });
+    expect(pillarStatus.has('burn', 1750)).toBe(true);
+  });
 });

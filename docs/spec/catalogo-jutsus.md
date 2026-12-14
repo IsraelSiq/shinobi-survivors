@@ -26,8 +26,8 @@ Valores do GDD. Os slots de passiva são uma **proposta** desta spec (decisão D
 | Genin | 8–14 | 2 | 3 |
 | Chunin | 15–24 | 4 | 4 |
 | Jounin | 25–44 | 5 | 5 |
-| Anbu | 45–59 | 6* | 5 |
-| Kage | 60+ | 6–7* | 6 |
+| Anbu | 45–79 | 6 | — |
+| Kage | 80+ | 7 (7º exclusivo para Fusão Tripla) | — |
 
 ### 1.3 Regras de sorteio no level-up
 
@@ -40,10 +40,10 @@ Valores do GDD. Os slots de passiva são uma **proposta** desta spec (decisão D
 7. **Peso de oferta:** evoluções de itens já equipados têm peso 1,5× sobre itens novos, para evitar builds que nunca crescem. *(balancear)*
 8. No level-up que **muda de patente**, o primeiro card exibido é a escolha de elemento (Genin, Jounin, Kage) ou um card garantido do novo tier (Chunin, Anbu).
 
-### 1.4 Escolha de elemento
+### 1.4 Descoberta natural de elemento
 
-- No Lvl 8 (Genin), Lvl 25 (Jounin) e Lvl 60 (Kage) abre um **modal de elemento** com os elementos ainda não escolhidos. Não é um card do sorteio normal.
-- O elemento escolhido concede o card **Afinidade de <Elemento>** no Nv. 1, que ativa a passiva do GDD. As evoluções de Afinidade entram no pool normal.
+- No **Lvl 8 (Genin)**, **Lvl 25 (Jounin)** e **Lvl 80 (Kage)**, o jogador descobre automaticamente um novo elemento básico (sorteio seedado por run, sem escolha livre).
+- As passivas elementais são ativadas temporariamente ao usar habilidades compatíveis (`src/game/passives.ts`), e fusões disparam simultaneamente as passivas de seus elementos de origem.
 - A janela "Lvl 8–10" do GDD vira esta regra: o modal abre no Lvl 8. Se o jogador fechar sem escolher *(decisão D2)*, ele reabre no Lvl 9 e é obrigatório no Lvl 10.
 
 ### 1.5 Curva padrão de evolução (Nv. 1 → 10)
@@ -168,9 +168,9 @@ Um jutsu elemental só entra no pool depois que o elemento é escolhido. Os do t
 | `fusion_blast` | Explosão | Terra + Raio | Ondas sísmicas com detonação em cadeia | **Reação em Cadeia**: cada morte detona de novo |
 | `fusion_electric_typhoon` | Tufão Elétrico | Vento + Raio | Tornados eletrificados varrendo a arena | **Olho do Tufão**: tornado gigante centrado no jogador |
 
-### 4.2 Fusões Triplas (Kage — Lvl 60)
+### 4.2 Fusões Triplas (Kage — Lvl 80)
 
-**Requisito:** 3º elemento escolhido, uma Fusão Dupla no **Nv. ≥ 5** e um jutsu do 3º elemento no **Nv. ≥ 5**. Fica no slot extra do Kage (o "7*" do GDD). Só pode existir **1 Fusão Tripla por run**.
+**Requisito:** Kage (**Lvl 80**), 3º elemento descoberto automaticamente, uma Fusão Dupla no **Nv. ≥ 5** e um jutsu do 3º elemento no **Nv. ≥ 5**. Fica no 7º slot exclusivo do Kage. Só pode existir **1 Fusão Tripla por run**.
 
 As 4 primeiras linhas vêm do GDD. As outras 6 são nomes **propostos** nesta spec.
 

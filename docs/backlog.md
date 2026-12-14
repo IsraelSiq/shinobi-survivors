@@ -8,11 +8,11 @@ Backlog priorizado a partir do [GDD](gdd-patentes-elementos.md) e da [especifica
 
 | Fase | Tema | Épicos | Estado |
 | :--- | :--- | :--- | :--- |
-| 2 | Patentes, Slots, Teto 10, 5 Elementos, jutsus Genin/Chunin | E1, E2 | **Em implementação (PR #1)** |
-| 3 | Ferramentas de debug, Eventos Dinâmicos, Cards Especiais (núcleo) | E0, E3, E4 | Próxima |
-| 4 | Jounin: Fusões Duplas, Habilidades Especiais, novos Taijutsu/Genjutsu, Ultimate | E5, E6, E7, E8 | Planejada |
-| 5 | Poderes Oculares, Invocações + Modo Sábio, Jutsus Proibidos | E9, E10, E11 | Planejada |
-| 6 | Anbu, Kage e Fusões Triplas; balanceamento de run longa | E12, E13, E14 | Planejada |
+| 2 | Patentes, Slots, Teto 10, 5 Elementos, jutsus Genin/Chunin | E1, E2 | **Concluída na `main`** |
+| 3 | Ferramentas de debug, Eventos Dinâmicos, Cards Especiais (núcleo) | E0, E3, E4 | **Concluída na `main`** |
+| 4 | Jounin: 10 Fusões Duplas, Habilidades Especiais, Ultimate | E5, E6, E7, E8 | **Concluída na `main`** |
+| 5 | Poderes Oculares, Invocações + Modo Sábio, Jutsus Proibidos | E9, E10, E11 | **Concluída na `main`** |
+| 6 | Anbu, Kage (Nv. 80) e 10 Fusões Triplas; conjuração (`casting.ts`), status/passivas temporárias (`status.ts`/`passives.ts`), chefes em 4 etapas (`bosses.ts`), 4 novos arquétipos `_full` (`enemies.ts`) e orçamento de spawn em 6 etapas (`spawner.ts`) | E12, E13, E14 | **Concluída na `main` (Roadmap Fases 0–6)** |
 | 7 | Vila Shinobi (meta-progressão) | E15 | **Bloqueada: design em definição com o Israel** |
 
 ---
