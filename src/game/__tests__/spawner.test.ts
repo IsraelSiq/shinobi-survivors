@@ -126,6 +126,12 @@ describe('Fase 5 — Introdução Gradual e Orçamento de Spawn (spawner.ts)', (
   });
 
   it('impõe tetos simultâneos e por onda para ranged, tank, ambusher e support', () => {
+    // At debut tier, each specialist starts at its exact base simultaneous cap
+    expect(getCategorySimultaneousCap('ranged', 2)).toBe(2);
+    expect(getCategorySimultaneousCap('tank', 3)).toBe(1);
+    expect(getCategorySimultaneousCap('ambusher', 4)).toBe(1);
+    expect(getCategorySimultaneousCap('support', 5)).toBe(1);
+
     const diff = computeDifficultyState(240, 35);
     const rangedCap = getCategorySimultaneousCap('ranged', diff.tier);
     const tankCap = getCategorySimultaneousCap('tank', diff.tier);

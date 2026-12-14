@@ -21,7 +21,9 @@ export interface SpawnArchetypeSpec {
 export interface CategoryCapSpec {
   /** Base simultaneous cap when first unlocked. */
   baseSimultaneous: number;
-  /** Extra simultaneous cap gained every `tierStep` difficulty tiers. */
+  /** Baseline difficulty tier when this category first unlocks. */
+  unlockTier: number;
+  /** Extra simultaneous cap gained every `tierStep` difficulty tiers after unlockTier. */
   tierStep: number;
   /** Hard ceiling for simultaneous active enemies of this category. */
   maxSimultaneousCeiling: number;
@@ -120,6 +122,7 @@ export const SPAWN_ARCHETYPE_SPECS: Record<CommonEnemyArchetypeId, SpawnArchetyp
 export const SPAWN_CATEGORY_CAPS: Record<Exclude<SpawnCategory, 'basic'>, CategoryCapSpec> = {
   ranged: {
     baseSimultaneous: 2,
+    unlockTier: 2,
     tierStep: 2,
     maxSimultaneousCeiling: 6,
     maxPerWave: 1,
@@ -127,19 +130,22 @@ export const SPAWN_CATEGORY_CAPS: Record<Exclude<SpawnCategory, 'basic'>, Catego
   },
   tank: {
     baseSimultaneous: 1,
+    unlockTier: 3,
     tierStep: 3,
     maxSimultaneousCeiling: 4,
     maxPerWave: 1,
   },
   ambusher: {
     baseSimultaneous: 1,
-    tierStep: 3,
+    unlockTier: 4,
+    tierStep: 2,
     maxSimultaneousCeiling: 4,
     maxPerWave: 1,
   },
   support: {
     baseSimultaneous: 1,
-    tierStep: 4,
+    unlockTier: 5,
+    tierStep: 2,
     maxSimultaneousCeiling: 3,
     maxPerWave: 1,
   },
@@ -168,7 +174,7 @@ export function getCategorySimultaneousCap(
   difficultyTier: number
 ): number {
   const cap = SPAWN_CATEGORY_CAPS[category];
-  const bonus = Math.floor(Math.max(0, difficultyTier - 1) / cap.tierStep);
+  const bonus = Math.floor(Math.max(0, difficultyTier - cap.unlockTier) / cap.tierStep);
   return Math.min(cap.maxSimultaneousCeiling, cap.baseSimultaneous + bonus);
 }
 
