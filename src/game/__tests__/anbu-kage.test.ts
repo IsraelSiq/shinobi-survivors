@@ -22,7 +22,7 @@ import {
   rollUpgradeOptions,
 } from '../upgrades';
 
-describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', () => {
+describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 80) e Fusões Triplas', () => {
   it('bloqueia técnicas Anbu antes do Nv. 45 e oferece card Anbu garantido no Nv. 45+', () => {
     const stats = createInitialPlayerStats();
     const skills = createInitialSkillLevels();
@@ -59,7 +59,7 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
     expect(getFusionSynergyMultiplier('fusion_lava', skills, stats)).toBe(1.5);
   });
 
-  it('valida desbloqueio das 10 Fusões Triplas no Kage (Nv. 60+, 3 elementos, Fusão Dupla Nv.5+ e 3º elemento Nv.5+)', () => {
+  it('valida desbloqueio das 10 Fusões Triplas no Kage (Nv. 80+, 3 elementos, Fusão Dupla Nv.5+ e 3º elemento Nv.5+)', () => {
     expect(TRIPLE_FUSION_SKILL_IDS).toHaveLength(10);
 
     for (const tripleId of TRIPLE_FUSION_SKILL_IDS) {
@@ -69,9 +69,12 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
 
       const stats = createInitialPlayerStats();
       const skills = createInitialSkillLevels();
-      stats.level = 59;
+      stats.level = 79;
       stats.rank = 'anbu';
-      for (const el of req) chooseElement(skills, stats, el);
+      // Antes do Nv. 80 só pode ter até 2 elementos (3º elemento é exclusivo do Kage Nv. 80)
+      expect(chooseElement(skills, stats, req[0])).toBe(true);
+      expect(chooseElement(skills, stats, req[1])).toBe(true);
+      expect(chooseElement(skills, stats, req[2])).toBe(false);
 
       // Encontra uma Fusão Dupla formada por 2 dos 3 elementos
       const dualId = FUSION_SKILL_IDS.find((fid) => {
@@ -84,12 +87,13 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
       skills[dualId] = 5;
       skills[ELEMENT_BY_ID[thirdEl].signatureSkill] = 5;
 
-      // Antes do Nv. 60 não libera
+      // Antes do Nv. 80 não libera
       expect(isTripleFusionUnlocked(req, skills, stats)).toBe(false);
 
-      // No Nv. 60 sem o 3º elemento no Nv. 5 não libera
-      stats.level = 60;
+      // No Nv. 80 (Kage) libera o 3º elemento, mas sem o 3º elemento no Nv. 5 ainda não libera fusão tripla
+      stats.level = 80;
       stats.rank = 'kage';
+      expect(chooseElement(skills, stats, req[2])).toBe(true);
       skills[ELEMENT_BY_ID[thirdEl].signatureSkill] = 4;
       expect(isTripleFusionUnlocked(req, skills, stats)).toBe(false);
 
@@ -102,7 +106,7 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
   it('permite no máximo 1 Fusão Tripla por run e ativa Ultimate Suprema (+80%) no Nv. 10', () => {
     const stats = createInitialPlayerStats();
     const skills = createInitialSkillLevels();
-    stats.level = 60;
+    stats.level = 80;
     stats.rank = 'kage';
     chooseElement(skills, stats, 'fogo');
     chooseElement(skills, stats, 'terra');
@@ -133,7 +137,7 @@ describe('Fase 5 — Patente Anbu (Nv. 45), Kage (Nv. 60) e Fusões Triplas', ()
   it('reserva o 7º slot do Kage exclusivamente para Fusão Tripla', () => {
     const stats = createInitialPlayerStats();
     const skills = createInitialSkillLevels();
-    stats.level = 60;
+    stats.level = 80;
     stats.rank = 'kage';
     chooseElement(skills, stats, 'fogo');
     chooseElement(skills, stats, 'terra');

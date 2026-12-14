@@ -8,12 +8,14 @@ import {
   countActiveJutsus,
   createInitialPlayerStats,
   createInitialSkillLevels,
+  discoverNextElement,
   getMaxJutsuSlots,
   getPendingElementChoices,
   getRankForLevel,
   rollUpgradeOptions,
   xpForLevel,
 } from '../upgrades';
+import { createSeededRng } from '../events';
 
 describe('upgrades & progression', () => {
   it('increases XP requirements smoothly per level', () => {
@@ -47,7 +49,9 @@ describe('upgrades & progression', () => {
     expect(getRankForLevel(15)).toBe('chunin');
     expect(getRankForLevel(25)).toBe('jounin');
     expect(getRankForLevel(45)).toBe('anbu');
-    expect(getRankForLevel(60)).toBe('kage');
+    expect(getRankForLevel(60)).toBe('anbu');
+    expect(getRankForLevel(79)).toBe('anbu');
+    expect(getRankForLevel(80)).toBe('kage');
 
     expect(getMaxJutsuSlots('aprendiz')).toBe(1);
     expect(getMaxJutsuSlots('genin')).toBe(2);
@@ -65,7 +69,11 @@ describe('upgrades & progression', () => {
     stats.rank = 'jounin';
     expect(getPendingElementChoices(stats)).toBe(2);
 
-    stats.level = 60;
+    stats.level = 79;
+    stats.rank = 'anbu';
+    expect(getPendingElementChoices(stats)).toBe(2);
+
+    stats.level = 80;
     stats.rank = 'kage';
     expect(getPendingElementChoices(stats)).toBe(3);
   });
@@ -100,32 +108,56 @@ describe('upgrades & progression', () => {
     expect(afterMax.some((o) => o.id === 'kunai')).toBe(false);
   });
 
-  it('unlocks elemental signature jutsus, passives, and dual fusion names', () => {
+  it('unlocks elemental signature jutsus, automatic seeded discovery, and blocks 3rd element before Kage Lv.80', () => {
     const skills = createInitialSkillLevels();
     const stats = createInitialPlayerStats();
     stats.level = 8;
     stats.rank = 'genin';
 
-    // Fireball not available before choosing Fogo
+    // Fireball not available before discovering Fogo
     expect(rollUpgradeOptions(skills, stats, 20, () => 0).some((o) => o.id === 'ninjutsu_fireball')).toBe(false);
 
-    expect(chooseElement(skills, stats, 'fogo')).toBe(true);
-    expect(chooseElement(skills, stats, 'fogo')).toBe(false); // no duplicates
-    expect(rollUpgradeOptions(skills, stats, 20, () => 0).some((o) => o.id === 'ninjutsu_fireball')).toBe(true);
+    // Deterministic seeded discovery at Genin (Lv.8) -> 1st element
+    const rngA = createSeededRng(42);
+    const first = discoverNextElement(skills, stats, rngA);
+    expect(first).not.toBeNull();
+    expect(stats.elements).toHaveLength(1);
+    expect(discoverNextElement(skills, stats, rngA)).toBeNull(); // no extra before Jounin
 
-    // Terra activates rock shield
-    expect(chooseElement(skills, stats, 'terra')).toBe(true);
-    expect(stats.maxShield).toBeGreaterThan(0);
-    expect(stats.shield).toBe(stats.maxShield);
+    // Jounin (Lv.25) -> 2nd element
+    stats.level = 25;
+    stats.rank = 'jounin';
+    const second = discoverNextElement(skills, stats, rngA);
+    expect(second).not.toBeNull();
+    expect(second!.id).not.toBe(first!.id);
+    expect(stats.elements).toHaveLength(2);
 
-    // Vento boosts moveSpeed and Água reduces dodgeCooldownMs
-    const beforeWind = stats.moveSpeed;
-    chooseElement(skills, stats, 'vento');
-    expect(stats.moveSpeed).toBeGreaterThan(beforeWind);
+    // 3rd element strictly blocked before Kage Lv.80 (even via direct chooseElement)
+    stats.level = 79;
+    stats.rank = 'anbu';
+    const remaining = (['fogo', 'agua', 'terra', 'raio', 'vento'] as const).find(
+      (e) => !stats.elements.includes(e)
+    )!;
+    expect(chooseElement(skills, stats, remaining)).toBe(false);
+    expect(discoverNextElement(skills, stats, rngA)).toBeNull();
 
-    const beforeWater = stats.dodgeCooldownMs;
-    chooseElement(skills, stats, 'agua');
-    expect(stats.dodgeCooldownMs).toBeLessThan(beforeWater);
+    // Kage (Lv.80) -> discovers 3rd element automatically
+    stats.level = 80;
+    stats.rank = 'kage';
+    const third = discoverNextElement(skills, stats, rngA);
+    expect(third).not.toBeNull();
+    expect(stats.elements).toHaveLength(3);
+
+    // Same seed reproduces identical element order
+    const skillsB = createInitialSkillLevels();
+    const statsB = createInitialPlayerStats();
+    const rngB = createSeededRng(42);
+    statsB.level = 80;
+    statsB.rank = 'kage';
+    const e1 = discoverNextElement(skillsB, statsB, rngB);
+    const e2 = discoverNextElement(skillsB, statsB, rngB);
+    const e3 = discoverNextElement(skillsB, statsB, rngB);
+    expect([e1?.id, e2?.id, e3?.id]).toEqual(stats.elements);
 
     // Dual fusion lookup
     expect(getDualFusionName('agua', 'vento')).toBe('Gelo');
