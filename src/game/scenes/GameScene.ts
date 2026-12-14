@@ -18,6 +18,11 @@ import {
   stepEnemyBehavior,
   type EnemyBehaviorState,
 } from '../enemies';
+import {
+  computeCameraZoom,
+  computeOffscreenSpawnDistance,
+  worldToScreenPosition,
+} from '../camera';
 import { countActiveByCategory, planWaveSpawns } from '../spawner';
 import {
   BossStateMachine,
@@ -229,7 +234,6 @@ export class GameScene extends Phaser.Scene {
     THREE: Phaser.Input.Keyboard.Key;
     FOUR: Phaser.Input.Keyboard.Key;
     FIVE: Phaser.Input.Keyboard.Key;
-    Q: Phaser.Input.Keyboard.Key;
     R: Phaser.Input.Keyboard.Key;
     L: Phaser.Input.Keyboard.Key;
     E: Phaser.Input.Keyboard.Key;
@@ -333,10 +337,9 @@ export class GameScene extends Phaser.Scene {
   private bossBarFill!: Phaser.GameObjects.Rectangle;
   private bossBarText!: Phaser.GameObjects.Text;
   private bossBarMaxW = 280;
-  private dodgeBtnBg!: Phaser.GameObjects.Arc;
-  private dodgeBtnLabel!: Phaser.GameObjects.Text;
-  private ultimateBtnBg!: Phaser.GameObjects.Arc;
-  private ultimateBtnLabel!: Phaser.GameObjects.Text;
+  private uiCamera!: Phaser.Cameras.Scene2D.Camera;
+  private dodgeStatusText!: Phaser.GameObjects.Text;
+  private ultimateStatusText!: Phaser.GameObjects.Text;
 
   private overlayObjects: Phaser.GameObjects.GameObject[] = [];
   private currentUpgradeOptions: UpgradeOption[] = [];
@@ -451,9 +454,20 @@ export class GameScene extends Phaser.Scene {
       this
     );
 
-    // Camera
+    // World camera (zoomed closer for larger, more readable characters)
     this.cameras.main.setBounds(0, 0, WORLD_SIZE, WORLD_SIZE);
     this.cameras.main.startFollow(this.player, false, 0.12, 0.12);
+    this.cameras.main.setZoom(computeCameraZoom(this.scale.width, this.scale.height));
+
+    // Dedicated UI camera (zoom 1.0, unshifted) so HUD & modals stay crisp and aligned
+    this.uiCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
+    this.uiCamera.setScroll(0, 0);
+    this.uiCamera.setZoom(1);
+
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.syncCameraFilters, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.syncCameraFilters, this);
+    });
 
     // Input
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -469,7 +483,6 @@ export class GameScene extends Phaser.Scene {
       THREE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
       FOUR: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
       FIVE: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
-      Q: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.Q),
       R: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R),
       L: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.L),
       E: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E),
@@ -533,8 +546,6 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.phase !== 'playing') return;
-      // Ignore clicks near dodge button
-      if (this.isPointInDodgeButton(pointer.x, pointer.y)) return;
       if (this.joyPointerId !== null) return;
 
       this.joyPointerId = pointer.id;
@@ -686,44 +697,28 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(101);
 
-    // Mobile/desktop Dodge button bottom-right
-    this.dodgeBtnBg = this.add
-      .circle(0, 0, 38, 0x1e293b, 0.85)
-      .setStrokeStyle(2.5, 0x38bdf8, 0.9)
-      .setScrollFactor(0)
-      .setDepth(101)
-      .setInteractive({ useHandCursor: true });
-    this.dodgeBtnBg.on('pointerdown', () => {
-      if (this.phase === 'playing') this.tryDodge();
-    });
-    this.dodgeBtnLabel = this.add
-      .text(0, 0, 'ESQUIVA\n[ESPAÇO]', {
-        fontSize: '10px',
+    // Compact bottom-right keyboard status indicators (Espaço = Esquiva, R = Ultimate)
+    this.dodgeStatusText = this.add
+      .text(0, 0, '[ESPAÇO] Esquiva: PRONTA', {
+        fontSize: '12px',
         fontStyle: 'bold',
-        color: '#f8fafc',
-        align: 'center',
+        color: '#38bdf8',
+        backgroundColor: '#0f172ad9',
+        padding: { x: 8, y: 4 },
       })
-      .setOrigin(0.5)
+      .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(102);
 
-    this.ultimateBtnBg = this.add
-      .circle(0, 0, 34, 0x1e293b, 0.88)
-      .setStrokeStyle(3, 0x64748b)
-      .setScrollFactor(0)
-      .setDepth(101)
-      .setInteractive({ useHandCursor: true });
-    this.ultimateBtnBg.on('pointerdown', () => {
-      if (this.phase === 'playing') this.tryUltimate();
-    });
-    this.ultimateBtnLabel = this.add
-      .text(0, 0, 'ULT\n0%', {
-        fontSize: '10px',
+    this.ultimateStatusText = this.add
+      .text(0, 0, '[R] Ult: 0%', {
+        fontSize: '12px',
         fontStyle: 'bold',
-        color: '#94a3b8',
-        align: 'center',
+        color: '#cbd5e1',
+        backgroundColor: '#0f172ad9',
+        padding: { x: 8, y: 4 },
       })
-      .setOrigin(0.5)
+      .setOrigin(1, 1)
       .setScrollFactor(0)
       .setDepth(102);
 
@@ -769,6 +764,25 @@ export class GameScene extends Phaser.Scene {
     this.overlayObjects = [];
   }
 
+  private syncCameraFilters(): void {
+    if (!this.uiCamera || !this.cameras?.main) return;
+    const worldCamId = this.cameras.main.id;
+    const uiCamId = this.uiCamera.id;
+    const list = this.children.list;
+    for (let i = 0; i < list.length; i++) {
+      const obj = list[i] as Phaser.GameObjects.GameObject & {
+        depth?: number;
+        scrollFactorX?: number;
+        scrollFactorY?: number;
+        cameraFilter?: number;
+      };
+      const isUi =
+        (obj.scrollFactorX === 0 && obj.scrollFactorY === 0) ||
+        (typeof obj.depth === 'number' && obj.depth >= 100);
+      obj.cameraFilter = isUi ? worldCamId : uiCamId;
+    }
+  }
+
   private registerOverlay(
     objects: Array<
       Phaser.GameObjects.GameObject &
@@ -780,18 +794,18 @@ export class GameScene extends Phaser.Scene {
       obj.setScrollFactor(0).setDepth(200 + this.overlayObjects.length);
       this.overlayObjects.push(obj);
     }
-  }
-
-  private isPointInDodgeButton(x: number, y: number): boolean {
-    const inDodge = Phaser.Math.Distance.Between(x, y, this.dodgeBtnBg.x, this.dodgeBtnBg.y) <= 44;
-    const inUlt = Phaser.Math.Distance.Between(x, y, this.ultimateBtnBg.x, this.ultimateBtnBg.y) <= 40;
-    return inDodge || inUlt;
+    this.syncCameraFilters();
   }
 
   private layoutUi(): void {
     const w = this.scale.width;
     const h = this.scale.height;
     const narrow = w < 520;
+
+    this.cameras.main.setZoom(computeCameraZoom(w, h));
+    if (this.uiCamera) {
+      this.uiCamera.setSize(w, h);
+    }
 
     this.xpBarBg.width = w;
     this.hpBarMaxW = narrow ? Math.max(110, Math.floor(w * 0.34)) : 206;
@@ -805,17 +819,16 @@ export class GameScene extends Phaser.Scene {
     this.difficultyText.setPosition(timerX, narrow ? 42 : 46);
     this.bossBarMaxW = Math.min(320, Math.max(180, w - 40));
     this.bossBarBg.width = this.bossBarMaxW + 4;
-    const bossBarY = h - (narrow ? 124 : 34);
+    const bossBarY = h - (narrow ? 68 : 34);
     this.bossBarBg.setPosition(w / 2, bossBarY);
     this.bossBarFill.setPosition(w / 2 - this.bossBarMaxW / 2, bossBarY);
     this.bossBarText.setPosition(w / 2, bossBarY);
     this.bossBarText.setFontSize(w < 380 ? '9px' : '11px');
     this.killsText.setFontSize(narrow ? '13px' : '15px');
     this.killsText.setPosition(w - 16, 24);
-    this.dodgeBtnBg.setPosition(w - 58, h - 62);
-    this.dodgeBtnLabel.setPosition(w - 58, h - 62);
-    this.ultimateBtnBg.setPosition(w - 142, h - 62);
-    this.ultimateBtnLabel.setPosition(w - 142, h - 62);
+    const statusFont = narrow ? '10px' : '12px';
+    this.dodgeStatusText.setFontSize(statusFont).setPosition(w - 14, h - 12);
+    this.ultimateStatusText.setFontSize(statusFont).setPosition(w - 14, h - (narrow ? 36 : 40));
     this.eventHudText.setFontSize(narrow ? '11px' : '12px');
     this.eventHudText.setWordWrapWidth(Math.max(200, w - 24), true);
     this.eventHudText.setPosition(w / 2, narrow ? 92 : 52);
@@ -995,7 +1008,7 @@ export class GameScene extends Phaser.Scene {
       this.handleDebugHotkeys();
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.Q)) {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
       this.tryUltimate();
     }
 
@@ -1568,10 +1581,17 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Update offscreen directional arrow
+    // Update offscreen directional arrow (accounting for camera zoom)
     const cam = this.cameras.main;
-    const screenX = ev.centerX - cam.scrollX;
-    const screenY = ev.centerY - cam.scrollY;
+    const screenPos = worldToScreenPosition(
+      ev.centerX,
+      ev.centerY,
+      cam.worldView.x,
+      cam.worldView.y,
+      cam.zoom
+    );
+    const screenX = screenPos.x;
+    const screenY = screenPos.y;
     const inView = screenX >= 20 && screenX <= cam.width - 20 && screenY >= 20 && screenY <= cam.height - 20;
     if (inView) {
       this.eventArrow.setVisible(false);
@@ -1580,14 +1600,14 @@ export class GameScene extends Phaser.Scene {
       const pad = 28;
       let ax = Phaser.Math.Clamp(screenX, pad, cam.width - pad);
       let ay = Phaser.Math.Clamp(screenY, pad + 30, cam.height - pad);
-      // Keep arrow clear of bottom-right Dodge + Ultimate buttons
-      const dodgeClearX = this.ultimateBtnBg.x - 54;
-      const dodgeClearY = this.dodgeBtnBg.y - 58;
-      if (ax > dodgeClearX && ay > dodgeClearY) {
-        if (ax - dodgeClearX < ay - dodgeClearY) {
-          ax = dodgeClearX;
+      // Keep arrow clear of bottom-right keyboard status indicators
+      const statusClearX = cam.width - 190;
+      const statusClearY = cam.height - 76;
+      if (ax > statusClearX && ay > statusClearY) {
+        if (ax - statusClearX < ay - statusClearY) {
+          ax = statusClearX;
         } else {
-          ay = dodgeClearY;
+          ay = statusClearY;
         }
       }
       this.eventArrow
@@ -1604,7 +1624,9 @@ export class GameScene extends Phaser.Scene {
     diff = computeDifficultyState(this.elapsedMs / 1000, this.stats.level)
   ): EnemyEntity {
     const cam = this.cameras.main;
-    const spawnDist = Math.max(cam.width, cam.height) * 0.56 + 70;
+    const viewW = cam.worldView.width > 0 ? cam.worldView.width : cam.width / Math.max(1, cam.zoom);
+    const viewH = cam.worldView.height > 0 ? cam.worldView.height : cam.height / Math.max(1, cam.zoom);
+    const spawnDist = computeOffscreenSpawnDistance(viewW, viewH, 80);
     const angle = this.rng() * Math.PI * 2;
     const x = Phaser.Math.Clamp(this.player.x + Math.cos(angle) * spawnDist, 40, WORLD_SIZE - 40);
     const y = Phaser.Math.Clamp(this.player.y + Math.sin(angle) * spawnDist, 40, WORLD_SIZE - 40);
@@ -3692,7 +3714,12 @@ export class GameScene extends Phaser.Scene {
 
     const baseDmg = Math.round((140 + this.stats.level * 9) * ult.damageMultiplier);
     const cam = this.cameras.main;
-    const viewRect = new Phaser.Geom.Rectangle(cam.scrollX - 40, cam.scrollY - 40, cam.width + 80, cam.height + 80);
+    const viewRect = new Phaser.Geom.Rectangle(
+      cam.worldView.x - 40,
+      cam.worldView.y - 40,
+      cam.worldView.width + 80,
+      cam.worldView.height + 80
+    );
 
     const wave = this.add
       .circle(this.player.x, this.player.y, 30, ult.color, 0.3)
@@ -3700,7 +3727,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(20);
     this.tweens.add({
       targets: wave,
-      scale: Math.max(cam.width, cam.height) / 30,
+      scale: Math.max(cam.worldView.width, cam.worldView.height) / 30,
       alpha: 0,
       duration: 520,
       onComplete: () => wave.destroy(),
@@ -5096,23 +5123,29 @@ export class GameScene extends Phaser.Scene {
 
     const remainingDodge = Math.max(0, this.dodgeReadyAtMs - this.elapsedMs);
     if (remainingDodge <= 0) {
-      this.dodgeBtnBg.setFillStyle(0x0ea5e9, 0.85);
-      this.dodgeBtnLabel.setText('ESQUIVA\n[ESPAÇO]');
+      this.dodgeStatusText
+        .setColor('#38bdf8')
+        .setBackgroundColor('#0f172ae0')
+        .setText('[ESPAÇO] Esquiva: PRONTA');
     } else {
-      this.dodgeBtnBg.setFillStyle(0x1e293b, 0.75);
-      this.dodgeBtnLabel.setText(`${(remainingDodge / 1000).toFixed(1)}s`);
+      this.dodgeStatusText
+        .setColor('#94a3b8')
+        .setBackgroundColor('#0f172ab8')
+        .setText(`[ESPAÇO] Esquiva: ${(remainingDodge / 1000).toFixed(1)}s`);
     }
 
     const ultCharge = Math.floor(this.stats.ultimateCharge);
     const ultDef = getUltimateDefinition(this.skills, this.stats);
     if (ultCharge >= ULTIMATE_MAX_CHARGE) {
-      this.ultimateBtnBg.setFillStyle(ultDef.color, 0.92);
-      this.ultimateBtnBg.setStrokeStyle(3, 0xffffff);
-      this.ultimateBtnLabel.setColor('#ffffff').setText('ULT\n[Q]');
+      this.ultimateStatusText
+        .setColor('#ffffff')
+        .setBackgroundColor(ultDef.hex)
+        .setText('[R] Ultimate: PRONTA!');
     } else {
-      this.ultimateBtnBg.setFillStyle(0x1e293b, 0.82);
-      this.ultimateBtnBg.setStrokeStyle(3, ultDef.color);
-      this.ultimateBtnLabel.setColor('#cbd5e1').setText(`ULT\n${ultCharge}%`);
+      this.ultimateStatusText
+        .setColor('#cbd5e1')
+        .setBackgroundColor('#0f172ad9')
+        .setText(`[R] Ultimate: ${ultCharge}%`);
     }
   }
 
@@ -5166,7 +5199,7 @@ export class GameScene extends Phaser.Scene {
       .text(
         w / 2,
         h / 2 - 10,
-        'WASD / Setas ou Arraste na tela para mover  •  Espaço / Botão para Esquiva',
+        'WASD / Setas para mover  •  Espaço = Esquiva  •  R = Ultimate',
         {
           fontSize: '13px',
           color: '#94a3b8',

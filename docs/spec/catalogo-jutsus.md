@@ -221,7 +221,7 @@ Os pactos vêm dos [Cards Especiais](cards-especiais.md). Ocupam o **Slot de Pac
 É separada do Modo Sábio, como diz o GDD. Todo shinobi tem uma Ultimate desde o Lvl 1, e ela não ocupa slot.
 
 - **Carga:** de 0 a 100. +1 por abate, +8 por elite, +25 por chefe e +1 a cada 200 de dano causado. Não carrega durante o Modo Sábio.
-- **Ativação:** tecla `Q` / botão **Ultimate** no mobile. O jogador fica invulnerável por 1s durante a animação.
+- **Ativação:** tecla `R` quando a barra atingir 100%. O jogador fica invulnerável por 1s durante a animação.
 - **Efeito:** definido pelo **elemento principal**, que é o elemento com mais níveis somados (desempate: o escolhido primeiro).
 
 | Elemento principal | Ultimate | Efeito |
