@@ -19,6 +19,14 @@
         {
           "key": "art_shinobi",
           "frame": 3
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 4
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 5
         }
       ],
       "frameRate": 6,
@@ -28,14 +36,6 @@
       "key": "art_shinobi_run_down",
       "type": "frame",
       "frames": [
-        {
-          "key": "art_shinobi",
-          "frame": 4
-        },
-        {
-          "key": "art_shinobi",
-          "frame": 5
-        },
         {
           "key": "art_shinobi",
           "frame": 6
@@ -51,15 +51,7 @@
         {
           "key": "art_shinobi",
           "frame": 9
-        }
-      ],
-      "frameRate": 12,
-      "repeat": -1
-    },
-    {
-      "key": "art_shinobi_idle_right",
-      "type": "frame",
-      "frames": [
+        },
         {
           "key": "art_shinobi",
           "frame": 10
@@ -75,6 +67,30 @@
         {
           "key": "art_shinobi",
           "frame": 13
+        }
+      ],
+      "frameRate": 12,
+      "repeat": -1
+    },
+    {
+      "key": "art_shinobi_idle_right",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 42
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 43
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 44
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 45
         }
       ],
       "frameRate": 6,
@@ -107,6 +123,14 @@
         {
           "key": "art_shinobi",
           "frame": 19
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 20
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 21
         }
       ],
       "frameRate": 12,
@@ -118,19 +142,19 @@
       "frames": [
         {
           "key": "art_shinobi",
-          "frame": 20
+          "frame": 46
         },
         {
           "key": "art_shinobi",
-          "frame": 21
+          "frame": 47
         },
         {
           "key": "art_shinobi",
-          "frame": 22
+          "frame": 48
         },
         {
           "key": "art_shinobi",
-          "frame": 23
+          "frame": 49
         }
       ],
       "frameRate": 6,
@@ -140,6 +164,14 @@
       "key": "art_shinobi_run_up",
       "type": "frame",
       "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 22
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 23
+        },
         {
           "key": "art_shinobi",
           "frame": 24
@@ -167,6 +199,70 @@
       ],
       "frameRate": 12,
       "repeat": -1
+    },
+    {
+      "key": "art_shinobi_dash",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 30
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 31
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 32
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 33
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 34
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 35
+        }
+      ],
+      "frameRate": 18,
+      "repeat": 0
+    },
+    {
+      "key": "art_shinobi_attack",
+      "type": "frame",
+      "frames": [
+        {
+          "key": "art_shinobi",
+          "frame": 36
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 37
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 38
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 39
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 40
+        },
+        {
+          "key": "art_shinobi",
+          "frame": 41
+        }
+      ],
+      "frameRate": 12,
+      "repeat": 0
     },
     {
       "key": "art_enemy_ronin_move",

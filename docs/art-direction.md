@@ -37,7 +37,21 @@ As texturas têm densidade **2×**. As dimensões de origem são pixels do PNG, 
 
 O `pack.json` usa URLs relativas `assets/…`, chaves `art_*` e grades sem espaçamento, numeradas da esquerda para a direita, de cima para baixo. O loader registra `art_anims` pelo próprio pack. Não registre as animações uma segunda vez.
 
-- **Shinobi**: 10×3; baixo, direita e cima. Em cada linha, quatro idle a 6 fps seguidos por seis run a 12 fps, todos em loop. Espelhe a direita para a esquerda.
+- **Shinobi**: a folha de origem 8×3 contém as corridas para baixo, direita e cima; a de 6×3 contém idle frontal, dash lateral e ataque (kunai, corte e selo). Cada linha é lida da esquerda para a direita. Remova o fundo magenta e a contaminação de cor nas bordas; mantenha escala e âncora de pés comuns aos quadros novos. A textura `art_shinobi` usa uma grade final de 10×5 (960×480 px), com a seguinte ordem:
+
+  | Chave em `anims.json` | Quadros em `art_shinobi` | Reprodução |
+  |---|---:|---|
+  | `art_shinobi_idle_down` | 0–5 | 6 fps, loop |
+  | `art_shinobi_run_down` | 6–13 | 12 fps, loop |
+  | `art_shinobi_run_right` | 14–21 | 12 fps, loop |
+  | `art_shinobi_run_up` | 22–29 | 12 fps, loop |
+  | `art_shinobi_dash` | 30–35 | 18 fps, uma vez |
+  | `art_shinobi_attack` | 36–41 | 12 fps, uma vez |
+  | `art_shinobi_idle_right` | 42–45 | 6 fps, loop; quadros anteriores |
+  | `art_shinobi_idle_up` | 46–49 | 6 fps, loop; quadros anteriores |
+
+  Os idles de direita e cima foram preservados porque a folha nova só traz idle frontal. O jogo continua espelhando a direita para a esquerda. Dash e ataque são registrados no pack de arte, mas o jogo ainda não os aciona.
+
 - **Inimigos**: 4×1, `_move` (8 fps) ou `_drift` para o fantasma (6 fps), em loop. **Chefes**: 4×2, `_ready` / `_float` em loop a 7 fps; `_attack` / `_cast` uma vez a 10 fps.
 - **Invocações**: 4×1, sapo `_hop`, corvo `_fly`, lobo `_run`, 8 fps em loop. **VFX**: 4×1, `_play`, 12 fps uma vez; efeitos e projéteis direcionais apontam para +X.
 - **Ícones**: 4×4, índices 0–15: fogo, água, terra, raio; vento, taijutsu, pergaminho de ninjutsu, genjutsu; kunai, shuriken, sapo, corvo; lobo, onigiri, orbe, baú. O ícone 9 não é o novo projétil.
