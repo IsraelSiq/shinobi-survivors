@@ -15,6 +15,14 @@ import {
   type TemporalModifiers,
 } from '../casting';
 import {
+  ELECTRIFY_CHAIN_DAMAGE_RATIO,
+  activatePassivesForSkill,
+  applyOnHitPassiveEffects,
+  selectElectrifyChainTargets,
+  type OnHitPassiveKind,
+} from '../passives';
+import { STATUS_EFFECT_SPECS, StatusContainer } from '../status';
+import {
   ANBU_SKILL_IDS,
   ELEMENT_BY_ID,
   ENEMY_ARCHETYPES,
@@ -65,13 +73,14 @@ import {
   hasAnyTripleFusion,
 } from '../ultimate';
 import {
+  KAGE_MIN_LEVEL,
   addXp,
   applyUpgrade,
   chooseElement,
   countActiveJutsus,
   createInitialPlayerStats,
   createInitialSkillLevels,
-  getAvailableElementChoices,
+  discoverNextElement,
   getMaxJutsuSlots,
   getPendingElementChoices,
   getRankForLevel,
@@ -110,6 +119,7 @@ interface EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   nextPoisonTickMs: number;
   knockbackUntil: number;
   hitFlashUntil: number;
+  status: StatusContainer;
   paleMoonUntilMs?: number;
   paleMoonAccumDmg?: number;
   nextBossAttackMs?: number;
@@ -184,6 +194,8 @@ export class GameScene extends Phaser.Scene {
   private genjutsuPulse!: Phaser.GameObjects.Arc;
   private castGraphics!: Phaser.GameObjects.Graphics;
   private castController = new CastController();
+  private playerStatus = new StatusContainer();
+  private activeSkillOnHitPassives: OnHitPassiveKind[] = [];
 
   private enemies!: Phaser.Physics.Arcade.Group;
   private projectiles!: Phaser.Physics.Arcade.Group;
@@ -230,8 +242,6 @@ export class GameScene extends Phaser.Scene {
   private nextBossSec = 60;
   private nextGenjutsuTickMs = 0;
   private nextCloneFireMs = 1100;
-  private nextWaterRegenMs = 500;
-  private nextEarthShieldMs = 0;
   private nextToadLeapMs = 1500;
   private nextSerpentTickMs = 700;
   private nextFusionMs: Record<FusionSkillId, number> = Object.fromEntries(
@@ -829,8 +839,6 @@ export class GameScene extends Phaser.Scene {
     this.nextBossSec = 60;
     this.nextGenjutsuTickMs = 0;
     this.nextCloneFireMs = 1100;
-    this.nextWaterRegenMs = 500;
-    this.nextEarthShieldMs = 0;
     this.nextToadLeapMs = 1500;
     this.nextSerpentTickMs = 700;
     for (const id of FUSION_SKILL_IDS) {
@@ -849,6 +857,8 @@ export class GameScene extends Phaser.Scene {
     this.playerSlowUntilMs = 0;
     this.isFiringUltimate = false;
     this.castController.reset();
+    this.playerStatus.clear();
+    this.activeSkillOnHitPassives = [];
     this.castGraphics.clear();
     this.invulnUntilMs = 0;
     this.dodgeReadyAtMs = 0;
@@ -1038,9 +1048,9 @@ export class GameScene extends Phaser.Scene {
       this.showBanner('DEBUG: JOUNIN + ELEMENTAIS NV.5 PRONTOS!', '#e879f9');
       this.openNextProgressionModal();
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.K)) {
-      // Ensure Kage Lv.60, 3 elements, 1 Dual Fusion Lv.5, and 3rd element jutsu Lv.5 for Triple Fusion testing
-      if (this.stats.level < 60) {
-        this.stats.level = 60;
+      // Ensure Kage Lv.80, 3 elements, 1 Dual Fusion Lv.5, and 3rd element jutsu Lv.5 for Triple Fusion testing
+      if (this.stats.level < KAGE_MIN_LEVEL) {
+        this.stats.level = KAGE_MIN_LEVEL;
         this.stats.rank = getRankForLevel(this.stats.level);
       }
       const kageDefaults: Array<'fogo' | 'terra' | 'vento' | 'agua' | 'raio'> = [
@@ -1077,7 +1087,7 @@ export class GameScene extends Phaser.Scene {
         this.pendingGuaranteedTriple = true;
         this.pendingLevelUps = Math.max(this.pendingLevelUps, 1);
       }
-      this.showBanner('DEBUG: KAGE NV.60 + FUSÃO TRIPLA LIBERADA!', '#facc15');
+      this.showBanner(`DEBUG: KAGE NV.${KAGE_MIN_LEVEL} + FUSÃO TRIPLA LIBERADA!`, '#facc15');
       this.openNextProgressionModal();
     } else if (Phaser.Input.Keyboard.JustDown(this.keys.B)) {
       const bossArch =
@@ -1101,23 +1111,27 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateElementalPassives(): void {
-    // Água — Fluxo Vital: +2 HP/s
-    if (this.stats.elements.includes('agua') && this.elapsedMs >= this.nextWaterRegenMs) {
-      this.nextWaterRegenMs = this.elapsedMs + 500;
-      if (this.stats.hp < this.stats.maxHp) {
-        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 1);
+    const ticks = this.playerStatus.update(this.elapsedMs);
+    for (const tick of ticks) {
+      if (tick.id === 'regen' && this.stats.hp < this.stats.maxHp) {
+        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + Math.max(1, tick.amount));
       }
     }
+  }
 
-    // Terra — Pele de Rocha: escudo recarrega periodicamente após dano
-    if (
-      this.stats.elements.includes('terra') &&
-      this.stats.maxShield > 0 &&
-      this.stats.shield < this.stats.maxShield &&
-      this.elapsedMs >= this.nextEarthShieldMs
-    ) {
-      this.stats.shield = this.stats.maxShield;
-      this.spawnDamageNumber(this.player.x, this.player.y - 26, this.stats.maxShield, 0xd97706);
+  private withSkillPassives(skillId: import('../types').SkillId, fn: () => void): void {
+    const triggers = activatePassivesForSkill(
+      skillId,
+      this.playerStatus,
+      this.stats.elements,
+      this.elapsedMs
+    );
+    const prev = this.activeSkillOnHitPassives;
+    this.activeSkillOnHitPassives = triggers.onHitEffects;
+    try {
+      fn();
+    } finally {
+      this.activeSkillOnHitPassives = prev;
     }
   }
 
@@ -1175,9 +1189,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     const slowMult = this.elapsedMs < this.playerSlowUntilMs ? 0.62 : 1;
+    const statusMoveMult = this.playerStatus.getMoveSpeedMultiplier(this.elapsedMs);
     this.player.setVelocity(
-      mx * this.stats.moveSpeed * slowMult,
-      my * this.stats.moveSpeed * slowMult
+      mx * this.stats.moveSpeed * slowMult * statusMoveMult,
+      my * this.stats.moveSpeed * slowMult * statusMoveMult
     );
   }
 
@@ -1187,7 +1202,8 @@ export class GameScene extends Phaser.Scene {
     if (dodgeInterrupt.interrupted) {
       this.showCastInterruptedNotice();
     }
-    this.dodgeReadyAtMs = this.elapsedMs + this.stats.dodgeCooldownMs;
+    const dodgeMult = this.playerStatus.getDodgeCooldownMultiplier(this.elapsedMs);
+    this.dodgeReadyAtMs = this.elapsedMs + Math.round(this.stats.dodgeCooldownMs * dodgeMult);
     this.dodgeEndAtMs = this.elapsedMs + PLAYER_BASE.dodgeDurationMs;
     this.invulnUntilMs = Math.max(this.invulnUntilMs, this.dodgeEndAtMs + 140);
     this.dodgeDir.copy(this.lastMoveDir);
@@ -1551,6 +1567,7 @@ export class GameScene extends Phaser.Scene {
     enemy.nextPoisonTickMs = 0;
     enemy.knockbackUntil = 0;
     enemy.hitFlashUntil = 0;
+    enemy.status = new StatusContainer();
     if (archetype.isBoss) {
       enemy.nextBossAttackMs = this.elapsedMs + 2400;
       enemy.lastBossAttackId = null;
@@ -1586,15 +1603,18 @@ export class GameScene extends Phaser.Scene {
         enemy.clearTint();
       }
 
-      // Fogo — Queimadura (DoT)
-      if (enemy.burnUntil > this.elapsedMs && this.elapsedMs >= enemy.nextBurnTickMs) {
-        enemy.nextBurnTickMs = this.elapsedMs + 500;
-        const burnDmg = Math.max(4, Math.round(5 + this.stats.level * 0.6));
-        this.damageEnemy(enemy, burnDmg, 0xfb923c, true, false);
+      // Sistema centralizado de status (Queimadura, Eletrificação, Veneno, etc.)
+      const statusTicks = enemy.status.update(this.elapsedMs);
+      for (const tick of statusTicks) {
+        const scaledTick =
+          tick.id === 'burn'
+            ? Math.max(tick.amount, Math.round((4 + this.stats.level * 0.45) * tick.stacks))
+            : tick.amount;
+        this.damageEnemy(enemy, scaledTick, STATUS_EFFECT_SPECS[tick.id].color, true, false);
         if (!enemy.active) return true;
       }
 
-      // Pacto da Serpente — Veneno (DoT)
+      // Pacto da Serpente — Veneno legado (DoT)
       if (enemy.poisonUntil > this.elapsedMs && this.elapsedMs >= enemy.nextPoisonTickMs) {
         enemy.nextPoisonTickMs = this.elapsedMs + 550;
         const poisonDmg = Math.max(5, Math.round(6 + this.skills.summon_serpent * 3.5));
@@ -1609,8 +1629,11 @@ export class GameScene extends Phaser.Scene {
 
       if (this.elapsedMs < enemy.knockbackUntil) return true;
 
-      if (this.elapsedMs < enemy.stunUntil) {
+      if (this.elapsedMs < enemy.stunUntil || enemy.status.isImmobilized(this.elapsedMs)) {
         enemy.setVelocity(0, 0);
+        if (enemy.status.has('freeze', this.elapsedMs) && enemy.hitFlashUntil === 0) {
+          enemy.setTint(0xbae6fd);
+        }
         return true;
       }
 
@@ -1619,10 +1642,18 @@ export class GameScene extends Phaser.Scene {
         return true;
       }
 
-      const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
-      const slowFactor = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
+      let angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+      if (enemy.status.isConfused(this.elapsedMs)) {
+        const uid = (enemy.getData('uid') as number) || 0;
+        angle += Math.PI + Math.sin(this.elapsedMs * 0.007 + uid) * 0.85;
+        if (enemy.hitFlashUntil === 0) {
+          enemy.setTint(0xc084fc);
+        }
+      }
+      const legacySlow = this.elapsedMs < enemy.slowUntil ? 0.52 : 1;
+      const statusMove = enemy.status.getMoveSpeedMultiplier(this.elapsedMs);
       const baseSpeed = enemy.scaledSpeed || enemy.archetype.speed;
-      const speed = baseSpeed * slowFactor;
+      const speed = baseSpeed * Math.min(legacySlow, statusMove);
       enemy.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
       enemy.setFlipX(this.player.x < enemy.x);
 
@@ -2099,15 +2130,17 @@ export class GameScene extends Phaser.Scene {
       if (this.elapsedMs >= this.nextGenjutsuTickMs) {
         this.nextGenjutsuTickMs = this.elapsedMs + Math.round(380 * cdMult);
         const tickDamage = Math.round(5 + lvl * 3.2);
-        this.enemies.children.each((obj) => {
-          const enemy = obj as EnemyEntity;
-          if (!enemy.active) return true;
-          const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
-          if (dist <= radius + enemy.archetype.radius) {
-            enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 650);
-            this.damageEnemy(enemy, tickDamage, 0xc084fc, false);
-          }
-          return true;
+        this.withSkillPassives('genjutsu_aura', () => {
+          this.enemies.children.each((obj) => {
+            const enemy = obj as EnemyEntity;
+            if (!enemy.active) return true;
+            const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+            if (dist <= radius + enemy.archetype.radius) {
+              enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + 650);
+              this.damageEnemy(enemy, tickDamage, 0xc084fc, false, true);
+            }
+            return true;
+          });
         });
       }
     }
@@ -2144,22 +2177,22 @@ export class GameScene extends Phaser.Scene {
         this.fireKunai(lvl);
         break;
       case 'taijutsu_kick':
-        this.triggerTaijutsuKick(lvl);
+        this.withSkillPassives('taijutsu_kick', () => this.triggerTaijutsuKick(lvl));
         break;
       case 'ninjutsu_fireball':
-        this.fireFireball(lvl);
+        this.withSkillPassives('ninjutsu_fireball', () => this.fireFireball(lvl));
         break;
       case 'ninjutsu_water_wave':
-        this.fireWaterWave(lvl);
+        this.withSkillPassives('ninjutsu_water_wave', () => this.fireWaterWave(lvl));
         break;
       case 'ninjutsu_earth_spikes':
-        this.triggerEarthSpikes(lvl);
+        this.withSkillPassives('ninjutsu_earth_spikes', () => this.triggerEarthSpikes(lvl));
         break;
       case 'ninjutsu_lightning':
-        this.triggerChainLightning(lvl);
+        this.withSkillPassives('ninjutsu_lightning', () => this.triggerChainLightning(lvl));
         break;
       case 'ninjutsu_wind_blade':
-        this.fireWindBlade(lvl);
+        this.withSkillPassives('ninjutsu_wind_blade', () => this.fireWindBlade(lvl));
         break;
       case 'eye_astral':
         this.triggerAstralPulse(lvl);
@@ -2392,7 +2425,7 @@ export class GameScene extends Phaser.Scene {
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextFusionMs[id] = this.elapsedMs + cooldown;
       const dmg = Math.round(this.getFusionBaseDamage(id) * (1 + (lvl - 1) * 0.16) * synergy);
-      this.castFusion(id, lvl, isFinal, dmg);
+      this.withSkillPassives(id, () => this.castFusion(id, lvl, isFinal, dmg));
     }
   }
 
@@ -2410,7 +2443,7 @@ export class GameScene extends Phaser.Scene {
               : 10000;
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextAnbuMs[id] = this.elapsedMs + cooldown;
-      this.castAnbuSkill(id, lvl);
+      this.withSkillPassives(id, () => this.castAnbuSkill(id, lvl));
     }
   }
 
@@ -2683,7 +2716,7 @@ export class GameScene extends Phaser.Scene {
       const cooldown = Math.round(Math.max(baseCd * 0.4, baseCd * (1 - (lvl - 1) * 0.055)) * cdMult);
       this.nextTripleFusionMs[id] = this.elapsedMs + cooldown;
       const dmg = Math.round(88 * (1 + (lvl - 1) * 0.18) * synergy);
-      this.castTripleFusion(id, lvl, isFinal, dmg);
+      this.withSkillPassives(id, () => this.castTripleFusion(id, lvl, isFinal, dmg));
     }
   }
 
@@ -3918,11 +3951,18 @@ export class GameScene extends Phaser.Scene {
     proj.hitIds.add(uid);
 
     if (proj.kind === 'fireball' || proj.kind === 'scorch_orb') {
-      if (proj.kind === 'scorch_orb') {
-        this.spawnFusionBlast(proj.x, proj.y, proj.explosionRadius, 0xf97316, 0xfef08a);
-        this.hitEnemiesInRadius(proj.x, proj.y, proj.explosionRadius, proj.damage, 0xfb923c);
-      } else {
-        this.detonateFireball(proj.x, proj.y, proj.explosionRadius, proj.damage);
+      const burnOnHit: OnHitPassiveKind[] = this.stats.elements.includes('fogo') ? ['burn'] : [];
+      const prev = this.activeSkillOnHitPassives;
+      this.activeSkillOnHitPassives = burnOnHit;
+      try {
+        if (proj.kind === 'scorch_orb') {
+          this.spawnFusionBlast(proj.x, proj.y, proj.explosionRadius, 0xf97316, 0xfef08a);
+          this.hitEnemiesInRadius(proj.x, proj.y, proj.explosionRadius, proj.damage, 0xfb923c);
+        } else {
+          this.detonateFireball(proj.x, proj.y, proj.explosionRadius, proj.damage);
+        }
+      } finally {
+        this.activeSkillOnHitPassives = prev;
       }
       proj.destroy();
       return;
@@ -3955,7 +3995,22 @@ export class GameScene extends Phaser.Scene {
             : proj.kind === 'plasma_bolt'
               ? 0xe879f9
               : 0xf8fafc;
-    this.damageEnemy(enemy, proj.damage, hitColor, true, true, !proj.fromUltimate);
+    const projPassives: OnHitPassiveKind[] =
+      proj.kind === 'ice_shard'
+        ? ['ice_chill']
+        : proj.kind === 'plasma_bolt'
+          ? ([
+              this.stats.elements.includes('fogo') ? 'burn' : null,
+              this.stats.elements.includes('raio') ? 'electrified' : null,
+            ].filter(Boolean) as OnHitPassiveKind[])
+          : [];
+    const prevPassives = this.activeSkillOnHitPassives;
+    if (projPassives.length > 0) this.activeSkillOnHitPassives = projPassives;
+    try {
+      this.damageEnemy(enemy, proj.damage, hitColor, true, true, !proj.fromUltimate);
+    } finally {
+      this.activeSkillOnHitPassives = prevPassives;
+    }
     proj.pierceLeft -= 1;
     if (proj.pierceLeft <= 0) {
       proj.destroy();
@@ -4026,20 +4081,48 @@ export class GameScene extends Phaser.Scene {
     enemy.setTintFill(0xffffff);
     enemy.hitFlashUntil = this.elapsedMs + 85;
 
-    if (triggerElementals) {
-      if (this.stats.elements.includes('fogo')) {
-        enemy.burnUntil = this.elapsedMs + 3000;
-        if (enemy.nextBurnTickMs <= this.elapsedMs) {
-          enemy.nextBurnTickMs = this.elapsedMs + 500;
+    if (triggerElementals && !enemy.isEventPillar && this.activeSkillOnHitPassives.length > 0) {
+      const passiveRes = applyOnHitPassiveEffects(
+        this.activeSkillOnHitPassives,
+        enemy.status,
+        this.elapsedMs,
+        {
+          isBoss: enemy.archetype.isBoss,
+          isElite: enemy.archetype.id === 'samurai',
+        },
+        this.rng
+      );
+      if (passiveRes.shouldChainLightning) {
+        const originUid = (enemy.getData('uid') as number) || 0;
+        const candidates: Array<{ id: number; x: number; y: number; entity: EnemyEntity }> = [];
+        this.enemies.children.each((obj) => {
+          const other = obj as EnemyEntity;
+          if (!other.active || other.isEventPillar) return true;
+          candidates.push({
+            id: (other.getData('uid') as number) || 0,
+            x: other.x,
+            y: other.y,
+            entity: other,
+          });
+          return true;
+        });
+        const targets = selectElectrifyChainTargets(enemy.x, enemy.y, originUid, candidates);
+        const arcDmg = Math.max(3, Math.round(finalAmount * ELECTRIFY_CHAIN_DAMAGE_RATIO));
+        for (const t of targets) {
+          const arc = this.add.graphics().setDepth(17);
+          arc.lineStyle(2, 0x38bdf8, 0.9);
+          arc.beginPath();
+          arc.moveTo(enemy.x, enemy.y);
+          arc.lineTo(t.entity.x, t.entity.y);
+          arc.strokePath();
+          this.tweens.add({
+            targets: arc,
+            alpha: 0,
+            duration: 160,
+            onComplete: () => arc.destroy(),
+          });
+          this.damageEnemy(t.entity, arcDmg, 0x38bdf8, true, false);
         }
-      }
-      if (
-        this.stats.elements.includes('raio') &&
-        !enemy.archetype.isBoss &&
-        !enemy.isEventPillar &&
-        this.rng() < 0.18
-      ) {
-        enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + 500);
       }
     }
 
@@ -4211,16 +4294,13 @@ export class GameScene extends Phaser.Scene {
       this.playerSlowUntilMs = Math.max(this.playerSlowUntilMs, this.elapsedMs + slowMs);
     }
 
-    // Terra — Pele de Rocha: -18% dano recebido + escudo absorvedor
-    let incoming = rawDamage;
-    if (this.stats.elements.includes('terra')) {
-      incoming = Math.max(1, Math.round(incoming * 0.82));
-      this.nextEarthShieldMs = this.elapsedMs + PLAYER_BASE.earthShieldRechargeMs;
-      if (this.stats.shield > 0) {
-        const absorbed = Math.min(this.stats.shield, incoming);
-        this.stats.shield -= absorbed;
-        incoming -= absorbed;
-      }
+    // Defesa temporária ativada por passivas de Terra (Pele de Rocha) e Taijutsu (Corpo Férreo)
+    const dmgMult = this.playerStatus.getIncomingDamageMultiplier(this.elapsedMs);
+    let incoming = Math.max(1, Math.round(rawDamage * dmgMult));
+    if (this.stats.shield > 0) {
+      const absorbed = Math.min(this.stats.shield, incoming);
+      this.stats.shield -= absorbed;
+      incoming -= absorbed;
     }
 
     if (incoming > 0) {
@@ -4266,17 +4346,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (getPendingElementChoices(this.stats) > 0) {
-      const elementOptions = getAvailableElementChoices(this.stats);
-      if (elementOptions.length > 0) {
-        this.phase = 'element_choice';
-        this.physics.world.pause();
-        this.player.setVelocity(0, 0);
-        this.currentElementOptions = elementOptions;
-        this.refreshHud();
-        this.showElementChoiceOverlay(elementOptions);
-        return;
-      }
+    while (getPendingElementChoices(this.stats) > 0) {
+      const discovered = discoverNextElement(this.skills, this.stats, this.rng);
+      if (!discovered) break;
+      this.refreshHud();
+      this.showBanner(
+        `AFINIDADE DESCOBERTA: ${discovered.name.toUpperCase()} (${discovered.passiveName})!`,
+        discovered.hex
+      );
     }
 
     if (this.pendingSpecialScrolls > 0) {
@@ -4499,6 +4576,13 @@ export class GameScene extends Phaser.Scene {
     if (this.skills.ninjutsu_clone > 0) activeLines.push(`Clone Nv.${this.skills.ninjutsu_clone}`);
     if (this.skills.passive_quick_seals > 0) {
       activeLines.push(`Selos -${Math.round(this.stats.castTimeReduction * 100)}%`);
+    }
+    const activeBuffs = this.playerStatus.getAllActive(this.elapsedMs);
+    if (activeBuffs.length > 0) {
+      const buffLabel = activeBuffs
+        .map((b) => `${STATUS_EFFECT_SPECS[b.id].label.split(' ')[0]} x${b.stacks}`)
+        .join(' • ');
+      activeLines.push(`Buffs: ${buffLabel}`);
     }
     if (this.skills.ninjutsu_fireball > 0) activeLines.push(`Fogo Nv.${this.skills.ninjutsu_fireball}`);
     if (this.skills.ninjutsu_water_wave > 0) activeLines.push(`Água Nv.${this.skills.ninjutsu_water_wave}`);

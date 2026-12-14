@@ -71,7 +71,7 @@ export const RANK_DEFINITIONS: RankDefinition[] = [
   {
     id: 'kage',
     label: 'Kage',
-    minLevel: 60,
+    minLevel: 80,
     maxJutsuSlots: 7,
     grantsElementChoice: true,
     color: '#facc15',
@@ -87,7 +87,8 @@ export const ELEMENT_DEFINITIONS: ElementDefinition[] = [
     id: 'fogo',
     name: 'Fogo',
     passiveName: 'Queimadura',
-    passiveDescription: 'Seus golpes incendeiam inimigos (dano contínuo por 3s) e liberam Bola de Fogo.',
+    passiveDescription:
+      'Habilidades de Fogo aplicam Queimadura acumulável (até 5x) por tempo limitado e liberam Bola de Fogo.',
     color: 0xf97316,
     hex: '#f97316',
     signatureSkill: 'ninjutsu_fireball',
@@ -96,7 +97,8 @@ export const ELEMENT_DEFINITIONS: ElementDefinition[] = [
     id: 'agua',
     name: 'Água',
     passiveName: 'Fluxo Vital',
-    passiveDescription: 'Regenera HP continuamente (+2/s), -15% recarga da esquiva e libera Onda Torrencial.',
+    passiveDescription:
+      'Habilidades de Água ativam Regeneração temporária acumulável (até 3x) e liberam Onda Torrencial.',
     color: 0x0ea5e9,
     hex: '#0ea5e9',
     signatureSkill: 'ninjutsu_water_wave',
@@ -105,7 +107,8 @@ export const ELEMENT_DEFINITIONS: ElementDefinition[] = [
     id: 'terra',
     name: 'Terra',
     passiveName: 'Pele de Rocha',
-    passiveDescription: '-18% dano recebido, escudo de rocha recarregável e libera Estacas de Rocha.',
+    passiveDescription:
+      'Habilidades de Terra ativam Defesa temporária acumulável (até 3x) e liberam Estacas de Rocha.',
     color: 0xd97706,
     hex: '#d97706',
     signatureSkill: 'ninjutsu_earth_spikes',
@@ -113,8 +116,9 @@ export const ELEMENT_DEFINITIONS: ElementDefinition[] = [
   {
     id: 'raio',
     name: 'Raio',
-    passiveName: 'Sobrecarga',
-    passiveDescription: '-15% recarga dos jutsus, 18% chance de atordoar (0,5s) e libera Raio em Cadeia.',
+    passiveName: 'Eletrificação',
+    passiveDescription:
+      'Habilidades de Raio eletrificam alvos com propagação limitada e liberam Raio em Cadeia.',
     color: 0x38bdf8,
     hex: '#38bdf8',
     signatureSkill: 'ninjutsu_lightning',
@@ -122,8 +126,9 @@ export const ELEMENT_DEFINITIONS: ElementDefinition[] = [
   {
     id: 'vento',
     name: 'Vento',
-    passiveName: 'Corte Aéreo',
-    passiveDescription: '+12% velocidade, +1 perfuração na Kunai, +15% alcance e libera Lâmina de Vento.',
+    passiveName: 'Brisa Cortante',
+    passiveDescription:
+      'Habilidades de Vento ativam Mobilidade temporária (velocidade e esquiva, até 3x) e liberam Lâmina de Vento.',
     color: 0x2dd4bf,
     hex: '#2dd4bf',
     signatureSkill: 'ninjutsu_wind_blade',
@@ -627,7 +632,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'terra', 'vento'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Terra+Vento] Prisma geométrico de desintegração com altíssimo dano em área.'
@@ -642,7 +647,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['agua', 'vento', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Água+Vento+Raio] Ciclone que puxa, congela e eletrifica hordas.'
@@ -657,7 +662,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'agua', 'terra'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Água+Terra] O chão racha e jorra vapor e magma em linhas radiais.'
@@ -672,7 +677,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'terra', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Terra+Raio] Meteoro carregado cai com onda de choque elétrica.'
@@ -687,7 +692,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'vento', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Vento+Raio] Ave de plasma atravessa a arena em zigue-zague fulminante.'
@@ -702,7 +707,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'agua', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Água+Raio] Nuvem de vapor escaldante descarrega raios contínuos.'
@@ -717,7 +722,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['fogo', 'agua', 'vento'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Fogo+Água+Vento] Furacão de vapor derrete inimigos e espalha queimadura.'
@@ -732,7 +737,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['agua', 'terra', 'vento'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Água+Terra+Vento] Árvores de gelo brotam prendendo e estilhaçando em cadeia.'
@@ -747,7 +752,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['agua', 'terra', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Água+Terra+Raio] Pântano eletrificado prende e paralisa hordas continuamente.'
@@ -762,7 +767,7 @@ export const SKILL_DEFINITIONS: SkillDefinition[] = [
     maxLevel: MAX_CARD_LEVEL,
     consumesJutsuSlot: true,
     requiredTripleElements: ['terra', 'vento', 'raio'],
-    minLevel: 60,
+    minLevel: 80,
     describe: (lvl) =>
       lvl === 1
         ? '[Terra+Vento+Raio] Fragmentos metálicos magnetizados orbitam e disparam.'

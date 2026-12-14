@@ -81,7 +81,7 @@ export function isTripleFusionUnlocked(
   requiredTripleElements: [ElementId, ElementId, ElementId],
   skills: SkillLevels,
   stats: PlayerStats,
-  minLevel = 60
+  minLevel = 80
 ): boolean {
   if (stats.level < minLevel) return false;
   if (hasAnyTripleFusion(skills)) return false;

@@ -162,8 +162,10 @@ export function canEquipNewJutsu(
   return countNonTripleJutsus(skills) < regularSlotCap;
 }
 
+export const KAGE_MIN_LEVEL = 80;
+
 export function xpForLevel(level: number): number {
-  return Math.floor(35 + (level - 1) * 22 + Math.pow(level - 1, 1.45) * 10);
+  return Math.floor(35 + (level - 1) * 18 + Math.pow(level - 1, 1.26) * 8);
 }
 
 export function addXp(stats: PlayerStats, amount: number): number {
@@ -180,22 +182,19 @@ export function addXp(stats: PlayerStats, amount: number): number {
 }
 
 export function recalculateDerivedStats(skills: SkillLevels, stats: PlayerStats): void {
-  const windBonus = stats.elements.includes('vento') ? 0.12 : 0;
   const gatesSpeedBonus = skills.forbidden_eight_gates * 0.06;
   const serpentSageSpeed = skills.summon_serpent >= 10 ? 0.1 : 0;
-  const waterDodgeMult = stats.elements.includes('agua') ? 0.85 : 1;
   const serpentSageDodgeMult = skills.summon_serpent >= 10 ? 0.8 : 1;
 
   stats.moveSpeed = Math.round(
     PLAYER_BASE.moveSpeed *
-      (1 + skills.passive_shadow_step * 0.1 + windBonus + gatesSpeedBonus + serpentSageSpeed)
+      (1 + skills.passive_shadow_step * 0.1 + gatesSpeedBonus + serpentSageSpeed)
   );
   stats.dodgeCooldownMs = Math.max(
     750,
     Math.round(
       PLAYER_BASE.dodgeCooldownMs *
         Math.pow(0.9, skills.passive_shadow_step) *
-        waterDodgeMult *
         serpentSageDodgeMult
     )
   );
@@ -216,15 +215,10 @@ export function recalculateDerivedStats(skills: SkillLevels, stats: PlayerStats)
   );
   stats.castTimeReduction = computeCastTimeReduction(skills);
 
-  if (stats.elements.includes('terra')) {
-    if (stats.maxShield === 0) {
-      stats.maxShield = PLAYER_BASE.earthShieldMax;
-      stats.shield = PLAYER_BASE.earthShieldMax;
-    }
-  } else {
-    stats.maxShield = 0;
-    stats.shield = 0;
-  }
+  // Elemental passives (including Terra defense) are now temporarily activated on skill use;
+  // base shield starts at 0 unless granted by another mechanic.
+  stats.maxShield = 0;
+  stats.shield = 0;
 }
 
 export function chooseElement(
@@ -233,9 +227,32 @@ export function chooseElement(
   element: ElementId
 ): boolean {
   if (stats.elements.includes(element)) return false;
+  // Hard guard: a 3rd element is strictly exclusive to Kage (Level 80+)
+  if (stats.elements.length >= 2 && stats.level < KAGE_MIN_LEVEL) return false;
   stats.elements.push(element);
   recalculateDerivedStats(skills, stats);
   return true;
+}
+
+/**
+ * Automatic natural elemental affinity discovery (seeded per run, no free choice).
+ * Respects rank milestones (Genin Lv.8 -> 1st, Jounin Lv.25 -> 2nd, Kage Lv.80 -> 3rd).
+ */
+export function discoverNextElement(
+  skills: SkillLevels,
+  stats: PlayerStats,
+  rng: () => number = Math.random
+): ElementDefinition | null {
+  if (getPendingElementChoices(stats) <= 0) return null;
+  if (stats.elements.length >= 2 && stats.level < KAGE_MIN_LEVEL) return null;
+
+  const available = getAvailableElementChoices(stats);
+  if (available.length === 0) return null;
+
+  const idx = Math.floor(Math.min(0.999999, Math.max(0, rng())) * available.length);
+  const picked = available[idx];
+  const added = chooseElement(skills, stats, picked.id);
+  return added ? picked : null;
 }
 
 export function rollUpgradeOptions(
@@ -266,7 +283,7 @@ export function rollUpgradeOptions(
     if (
       def.requiredTripleElements &&
       current === 0 &&
-      !isTripleFusionUnlocked(def.requiredTripleElements, skills, stats, def.minLevel ?? 60)
+      !isTripleFusionUnlocked(def.requiredTripleElements, skills, stats, def.minLevel ?? KAGE_MIN_LEVEL)
     ) {
       return false;
     }
