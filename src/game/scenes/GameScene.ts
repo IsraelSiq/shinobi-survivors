@@ -173,6 +173,7 @@ interface GroundZone {
   slowMs: number;
   stunMs?: number;
   fromUltimate?: boolean;
+  onHitPassives?: OnHitPassiveKind[];
   expiresAtMs: number;
   nextTickMs: number;
   followPlayer?: boolean;
@@ -2292,7 +2293,17 @@ export class GameScene extends Phaser.Scene {
       .circle(zone.x, zone.y, visualRadius, zone.color, 0.22)
       .setStrokeStyle(2.5, stroke, 0.85)
       .setDepth(3);
-    this.groundZones.push({ ...zone, visual, nextTickMs: this.elapsedMs });
+    const capturedPassives =
+      zone.onHitPassives ??
+      (!zone.fromUltimate && this.activeSkillOnHitPassives.length > 0
+        ? [...this.activeSkillOnHitPassives]
+        : undefined);
+    this.groundZones.push({
+      ...zone,
+      onHitPassives: capturedPassives,
+      visual,
+      nextTickMs: this.elapsedMs,
+    });
   }
 
   private updateGroundZones(): void {
@@ -2310,21 +2321,29 @@ export class GameScene extends Phaser.Scene {
       }
       if (this.elapsedMs >= zone.nextTickMs) {
         zone.nextTickMs = this.elapsedMs + 400;
-        this.enemies.children.each((obj) => {
-          const enemy = obj as EnemyEntity;
-          if (!enemy.active) return true;
-          const d = Phaser.Math.Distance.Between(zone.x, zone.y, enemy.x, enemy.y);
-          if (d <= zone.radius + enemy.archetype.radius) {
-            if (zone.slowMs > 0) {
-              enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + zone.slowMs);
+        const prevPassives = this.activeSkillOnHitPassives;
+        if (zone.onHitPassives && zone.onHitPassives.length > 0) {
+          this.activeSkillOnHitPassives = zone.onHitPassives;
+        }
+        try {
+          this.enemies.children.each((obj) => {
+            const enemy = obj as EnemyEntity;
+            if (!enemy.active) return true;
+            const d = Phaser.Math.Distance.Between(zone.x, zone.y, enemy.x, enemy.y);
+            if (d <= zone.radius + enemy.archetype.radius) {
+              if (zone.slowMs > 0) {
+                enemy.slowUntil = Math.max(enemy.slowUntil, this.elapsedMs + zone.slowMs);
+              }
+              if (zone.stunMs && zone.stunMs > 0 && !enemy.archetype.isBoss && !enemy.isEventPillar) {
+                enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + zone.stunMs);
+              }
+              this.damageEnemy(enemy, zone.damage, zone.color, false, !zone.fromUltimate, !zone.fromUltimate);
             }
-            if (zone.stunMs && zone.stunMs > 0 && !enemy.archetype.isBoss && !enemy.isEventPillar) {
-              enemy.stunUntil = Math.max(enemy.stunUntil, this.elapsedMs + zone.stunMs);
-            }
-            this.damageEnemy(enemy, zone.damage, zone.color, false, !zone.fromUltimate, !zone.fromUltimate);
-          }
-          return true;
-        });
+            return true;
+          });
+        } finally {
+          this.activeSkillOnHitPassives = prevPassives;
+        }
       }
       remaining.push(zone);
     }
