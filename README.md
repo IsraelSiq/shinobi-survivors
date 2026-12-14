@@ -4,9 +4,9 @@ Jogo *survivor-like* (*bullet heaven*) de temática shinobi 100% original para n
 
 ## Controles
 
-- **Mover:** `WASD`, setas ou arraste na tela para usar o joystick virtual (toque ou mouse).
-- **Esquivar com uma bomba de fumaça:** `Espaço`, `Shift` ou botão **Esquiva** no canto inferior direito.
-- **Ativar Ultimate carregada:** tecla `Q` ou botão **Ultimate** quando a barra atingir 100%.
+- **Mover:** `WASD`, setas ou arraste na tela para usar o joystick virtual.
+- **Esquivar com uma bomba de fumaça:** `Espaço` (ou `Shift`).
+- **Ativar Ultimate carregada:** tecla `R` quando a barra atingir 100% (indicadores compactos de recarga ficam no canto inferior direito).
 - **Escolher um card de melhoria ou especial:** clique ou toque no card, ou use `1` a `3` conforme as opções exibidas.
 - **Recusar um Pergaminho Selado:** botão **Recusar** ou tecla `R` na tela de Cards Especiais.
 
