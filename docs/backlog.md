@@ -19,7 +19,7 @@ Backlog priorizado a partir do [GDD](gdd-patentes-elementos.md) e da [especifica
 
 ## E0 — Ferramentas de Desenvolvimento (Fase 3, primeiro item)
 
-Sem isso, testar o Jounin (Lvl 25) ou o Kage (Lvl 60) exige runs de dezenas de minutos.
+Sem isso, testar o Jounin (Lvl 25) ou o Kage (Lvl 80) exige runs de dezenas de minutos.
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
@@ -27,18 +27,18 @@ Sem isso, testar o Jounin (Lvl 25) ou o Kage (Lvl 60) exige runs de dezenas de m
 | SS-002 | **Seed de RNG** via `?seed=123` | O mesmo seed gera os mesmos sorteios de level-up, eventos e pergaminhos (lógica pura) | — | P |
 | SS-003 | **Forçar evento** pelo menu de debug | Inicia qualquer `evt_*` imediatamente; força uma flag de condição rara | SS-001, SS-030 | P |
 
-## E1 — Fundação de Cards e Slots (Fase 2, em andamento)
+## E1 — Fundação de Cards e Slots (Fase 2 — concluída na `main`)
 
-Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para rastrear dependências; **não puxar em paralelo**.
+Escopo base da Fase 2 já integrado na `main`, mantido aqui para rastrear dependências.
 
 | ID | História | Referência | Estado |
 | :--- | :--- | :--- | :--- |
-| SS-010 | Escada de patentes e transições por Lvl | [catálogo §1.2](spec/catalogo-jutsus.md#12-slots-por-patente) | Fase 2 |
-| SS-011 | Limite de slots de jutsu por patente + regra de compromisso | [catálogo §1.3](spec/catalogo-jutsus.md#13-regras-de-sorteio-no-level-up) | Fase 2 |
-| SS-012 | Teto de Nv. 10 para habilidades, passivas e buffs | [catálogo §1.5](spec/catalogo-jutsus.md#15-curva-padrão-de-evolução-nv-1--10) | Fase 2 |
-| SS-013 | Modal de escolha de elemento (Genin) + 5 Afinidades | [catálogo §1.4 e §1.6](spec/catalogo-jutsus.md#14-escolha-de-elemento) | Fase 2 |
+| SS-010 | Escada de patentes e transições por Lvl | [catálogo §1.2](spec/catalogo-jutsus.md#12-slots-por-patente) | Concluída na `main` |
+| SS-011 | Limite de slots de jutsu por patente + regra de compromisso | [catálogo §1.3](spec/catalogo-jutsus.md#13-regras-de-sorteio-no-level-up) | Concluída na `main` |
+| SS-012 | Teto de Nv. 10 para habilidades, passivas e buffs | [catálogo §1.5](spec/catalogo-jutsus.md#15-curva-padrão-de-evolução-nv-1--10) | Concluída na `main` |
+| SS-013 | Descoberta natural automática de elemento (Genin) + 5 Afinidades temporárias | [catálogo §1.4 e §1.6](spec/catalogo-jutsus.md#14-descoberta-natural-de-elemento) | Concluída na `main` |
 
-**Follow-ups depois do merge da Fase 2** (só puxar se não tiverem entrado no PR #1):
+**Follow-ups após a Fase 2:**
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
@@ -47,13 +47,13 @@ Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para 
 | SS-016 | **Slots de passiva** separados *(se a decisão D1 for aprovada)* | O HUD mostra os slots de jutsu e de passiva; os limites são respeitados | SS-011 | M |
 | SS-017 | **Catálogo data-driven** (`CardDefinition`) | Novos cards definidos só em config, sem `if` por ID em `applyUpgrade` | SS-012 | M |
 
-## E2 — Jutsus Elementais Genin/Chunin (Fase 2, em andamento)
+## E2 — Jutsus Elementais Genin/Chunin (Fase 2 — concluída na `main`)
 
 | ID | História | Referência | Estado |
 | :--- | :--- | :--- | :--- |
-| SS-020 | 10 jutsus Genin (2 por elemento) | [catálogo §3](spec/catalogo-jutsus.md#3-catálogo-de-jutsus--elementais-genin-chunin-anbu) | Fase 2 |
-| SS-021 | 10 jutsus Chunin (2 por elemento) | idem | Fase 2 |
-| SS-022 | Marcos de Nv. 5 e Nv. 10 desses jutsus | [catálogo §1.5](spec/catalogo-jutsus.md#15-curva-padrão-de-evolução-nv-1--10) | Fase 2 ou follow-up |
+| SS-020 | 10 jutsus Genin (2 por elemento) | [catálogo §3](spec/catalogo-jutsus.md#3-catálogo-de-jutsus--elementais-genin-chunin-anbu) | Concluída na `main` |
+| SS-021 | 10 jutsus Chunin (2 por elemento) | idem | Concluída na `main` |
+| SS-022 | Marcos de Nv. 5 e Nv. 10 desses jutsus | [catálogo §1.5](spec/catalogo-jutsus.md#15-curva-padrão-de-evolução-nv-1--10) | Concluída na `main` |
 
 ## E3 — Eventos Dinâmicos (Fase 3)
 
@@ -82,7 +82,7 @@ Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para 
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
-| SS-050 | **Patente Jounin**: 2º elemento + 5º slot | O modal de elemento abre no Lvl 25 com os 4 elementos restantes | Fase 2 | P |
+| SS-050 | **Patente Jounin**: 2º elemento + 5º slot | Descoberta automática do 2º elemento no Lvl 25 (sorteio seedado entre os 4 restantes) | Fase 2 | P |
 | SS-051 | **Regra de liberação de fusão** (2 elementos + fontes no Nv. ≥ 5) | O card de fusão só aparece com o requisito cumprido; teste para as 10 combinações | SS-050 | P |
 | SS-052 | Fusões **Madeira, Gelo, Tempestade, Vapor, Lava** | Conforme o [catálogo §4.1](spec/catalogo-jutsus.md#41-fusões-duplas-jounin--lvl-25) | SS-051 | G |
 | SS-053 | Fusões **Calor Abrasador, Plasma, Magnetismo, Explosão, Tufão Elétrico** | idem | SS-051 | G |
@@ -147,16 +147,16 @@ Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para 
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
-| SS-130 | **Patente Kage** (Lvl 60, 3º elemento, slot exclusivo de Fusão Tripla) | Modal com os 3 elementos restantes | SS-120 | P |
+| SS-130 | **Patente Kage** (Lvl 80, 3º elemento, slot exclusivo de Fusão Tripla) | Descoberta automática do 3º elemento no Lvl 80 (sorteio seedado entre os 3 restantes) | SS-120 | P |
 | SS-131 | **Regra de liberação de Fusão Tripla** | Fusão Dupla no Nv. ≥ 5 + jutsu do 3º elemento no Nv. ≥ 5; 1 por run; teste das 10 combinações | SS-130 | P |
-| SS-132 | **Poeira (Partícula)** + as 3 técnicas nomeadas no GDD | Conforme o [catálogo §4.2](spec/catalogo-jutsus.md#42-fusões-triplas-kage--lvl-60) | SS-131 | G |
+| SS-132 | **Poeira (Partícula)** + as 3 técnicas nomeadas no GDD | Conforme o [catálogo §4.2](spec/catalogo-jutsus.md#42-fusões-triplas-kage--lvl-80) | SS-131 | G |
 | SS-133 | As **6 técnicas supremas propostas** | Nomes validados com o Israel antes de implementar | SS-131 | G |
 
 ## E14 — Balanceamento de Run Longa (Fase 6, mas a decisão é antecipada)
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
-| SS-140 | **Definir a duração alvo da run e a curva de XP** | Com `xpForLevel` atual, o Lvl 25 exige ~16 mil de XP acumulado e o Lvl 60 exige ~127 mil (~8.500 abates a ~15 XP). Proposta: Genin ~2:30, Chunin ~5:00, Jounin ~10:00, Anbu ~18:00, Kage ~25:00 numa run de 30 min | Decisão D8 | M |
+| SS-140 | **Definir a duração alvo da run e a curva de XP** | Com `xpForLevel` atual (`src/game/upgrades.ts`), o Lvl 25 exige ~10,2 mil de XP acumulado e o Lvl 80 (Kage) exige ~126 mil. Proposta de ritmo: Genin ~2:30, Chunin ~5:00, Jounin ~10:00, Anbu ~18:00, Kage ~25:00 numa run de 30 min | Decisão D8 | M |
 | SS-141 | **Escala de inimigos/chefes até 30 min** | A densidade e o HP acompanham as patentes; o chefe Oni ganha variantes depois de 10 min | SS-140 | G |
 | SS-142 | **Performance com muitos efeitos** | ≥ 50 FPS num celular médio com 300 inimigos + 6 jutsus + fusão; pools de objetos para projéteis | — | M |
 
@@ -166,7 +166,7 @@ Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para 
 
 ---
 
-## Ordem Sugerida de Puxada (depois do merge da Fase 2)
+## Ordem de Referência dos Épicos (Fases 2–6 já concluídas na `main`)
 
 1. SS-001, SS-002 (debug + seed)
 2. SS-032, SS-030, SS-031 (estado da run + Diretor + HUD)
@@ -184,5 +184,5 @@ Escopo da sessão que implementa a Fase 2 no PR #1. Está listado aqui só para 
 | D4 — a fusão ocupa slot novo | idem | SS-051 |
 | D5 — Slot de Pacto próprio | idem | SS-100 |
 | D8 — duração alvo da run | idem | SS-140, SS-141 |
-| Nomes das 6 Fusões Triplas propostas | [catálogo §4.2](spec/catalogo-jutsus.md#42-fusões-triplas-kage--lvl-60) | SS-133 |
+| Nomes das 6 Fusões Triplas propostas | [catálogo §4.2](spec/catalogo-jutsus.md#42-fusões-triplas-kage--lvl-80) | SS-133 |
 | Design da Vila Shinobi | GDD §7 | E15 |
