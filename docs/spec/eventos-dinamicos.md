@@ -2,6 +2,11 @@
 
 Detalha a seção 6 do [GDD](../gdd-patentes-elementos.md). Eventos são **missões opcionais** que aparecem no mapa durante a run. Se o jogador concluir o evento, ganha um **Pergaminho Selado** com Cards Especiais (ver [`cards-especiais.md`](cards-especiais.md)).
 
+> **Estado na `main`** (ver [roadmap](../roadmap.md)): os cinco eventos desta spec existem, mas a agenda do código difere da tabela abaixo.
+> - Primeiro evento aos **35 s**; o próximo vem **55 s** após um sucesso ou **48 s** após uma expiração (`GameScene.ts`).
+> - Elegíveis a partir de 30 s (Círculo de Abates, Gato da Vovó Kunoichi), 35 s (Pilares de Selo), 40 s (Cão Ninja) e 75 s (Renegado de Capa Escura); sorteio **uniforme** entre os elegíveis, sem repetir o anterior (`events.ts`).
+> - Não há bloqueio por chefe vivo; o sucesso derruba um Pergaminho Selado (ver [Cards Especiais](cards-especiais.md)).
+
 ## 1. Agenda (Diretor de Eventos)
 
 | Regra | Valor inicial *(balancear)* |

@@ -50,7 +50,7 @@ O `pack.json` usa URLs relativas `assets/…`, chaves `art_*` e grades sem espa�
   | `art_shinobi_idle_right` | 42–45 | 6 fps, loop; quadros anteriores |
   | `art_shinobi_idle_up` | 46–49 | 6 fps, loop; quadros anteriores |
 
-  Em jogo, a prioridade é dash, ataque, corrida direcional e, por último, idle frontal. A corrida usa oito quadros por direção e espelha a corrida da direita para a esquerda. Quando o shinobi está parado, sem esquivar nem atacar, usa `art_shinobi_idle_down` sem espelhamento, mantendo a roupa azul nova independentemente da última direção. Os idles antigos de direita e cima continuam no pack, mas não são usados pelo protagonista.
+  Em jogo, a prioridade é dash, ataque, corrida direcional e, por último, idle frontal. A corrida usa oito quadros por direção e espelha a corrida da direita para a esquerda. Quando o shinobi está parado, sem esquivar nem atacar, usa `art_shinobi_idle_down` sem espelhamento, mantendo a roupa azul nova independentemente da última direção. Os idles antigos de direita e cima continuam no pack, mas não são usados pelo protagonista. **Pendente:** novos `idle_right` e `idle_up` no figurino azul e clipes `hit` e `death` do herói (ver [roadmap](roadmap.md#52-arte)).
 
   O jogo inicia `art_shinobi_dash` do primeiro quadro ao esquivar e acelera a reprodução durante a esquiva. A animação `art_shinobi_attack` é acionada ao concluir a conjuração de jutsus e do Ultimate e ao executar fusões duplas, técnicas Anbu e fusões triplas (Kage), inclusive em movimento. O disparo de kunai também aciona o ataque quando o shinobi está parado, mas não tem prioridade sobre a corrida.
 

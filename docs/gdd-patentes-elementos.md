@@ -85,3 +85,5 @@ Concluir um evento abre a oportunidade de receber **Cards Especiais** (pool raro
 ## 8. Meta-progressão — Vila Shinobi *(Em definição)*
 
 Sistema de progressão entre runs (estruturas da vila, desbloqueio de shinobis/armas base e economia de moedas) a ser detalhado em próxima rodada de design.
+
+> **Estado na `main`:** não implementado. Hoje só existem recordes locais (`localStorage`); o design aguarda definição com o Israel. Ver [roadmap](roadmap.md).

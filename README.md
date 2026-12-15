@@ -2,6 +2,22 @@
 
 Jogo *survivor-like* (*bullet heaven*) de temática shinobi 100% original para navegador, feito com TypeScript, Phaser 3 e Vite, com testes em Vitest.
 
+## Estado atual
+
+**MVP web jogável de sobrevivência por recorde**, recomendado para desktop com teclado. Roadmap completo, com histórico do ciclo, prioridades e critérios: [`docs/roadmap.md`](docs/roadmap.md).
+
+| ✅ Pronto na `main` | ⏳ Ainda falta fazer |
+| --- | --- |
+| Loop completo: título → arena → sobrevivência → game over → recorde/reinício | **Controles de toque para esquiva e Ultimate** (hoje só joystick e cards aceitam toque) |
+| Teclado: mover, esquiva, Ultimate, cards `1`–`3` | **Pausa por `Esc`** e `favicon.ico` |
+| 6 patentes até Kage (Nv. 80), descoberta elemental automática, 10 Fusões Duplas e 10 Triplas | **Áudio** (trilha e efeitos sonoros): não há nenhum |
+| Conjuração, status, passivas temporárias e Ultimate (neutra, elemental, fundida e Suprema) | **Vila Shinobi / meta-progressão** (Fase 7, aguardando design) e mais arenas (há 1) |
+| 7 arquétipos de inimigos, 10 tiers de dificuldade e orçamento de spawn | **Bestas de Caudas e Lobo inimigo**: só assets, sem gameplay |
+| 2 chefes com 4 ataques cada, 5 eventos dinâmicos e 8 Cards Especiais | **Arte**: idles lateral/costas e hit/death do herói; folhas `_full` de Kunoichi/Samurai/Lobo; Hit/Death e direções dos inimigos; VFX de inimigos |
+| Arte 2D HD com 7 folhas `_full` ligadas ao jogo; câmera de mundo responsiva | **QA real**: FPS em GPU dedicada e celular, run natural até Kage, 9 Fusões Triplas restantes, geometria dos ataques dos chefes |
+| Recordes locais, `?seed=`, `?debug=1`, CI (typecheck, testes e build) | **Publicação**: deploy permanente, PWA, Capacitor (Android/iOS) e Supabase (login, ranking, save na nuvem) |
+| | **Débito técnico**: modularizar `GameScene.ts` (~5,7 mil linhas), dividir o bundle (~1,67 MB / 391 kB gzip), atualizar dependências de teste |
+
 ## Controles
 
 - **Mover:** `WASD`, setas ou arraste na tela para usar o joystick virtual.
@@ -9,6 +25,8 @@ Jogo *survivor-like* (*bullet heaven*) de temática shinobi 100% original para n
 - **Ativar Ultimate carregada:** tecla `R` quando a barra atingir 100% (indicadores compactos de recarga ficam no canto inferior direito).
 - **Escolher um card de melhoria ou especial:** clique ou toque no card, ou use `1` a `3` conforme as opções exibidas.
 - **Recusar um Pergaminho Selado:** botão **Recusar** ou tecla `R` na tela de Cards Especiais.
+
+No toque, só o joystick e os cards funcionam: esquiva e Ultimate exigem teclado. Não há tecla de pausa.
 
 ## Sobrevivência, Conjuração e Dificuldade Progressiva
 
@@ -50,8 +68,8 @@ Sem exigir elemento, **Chute Furacão**, **Domínio da Névoa** e **Clone das So
 ## Inimigos, Introdução Gradual, Orçamento de Spawn e Chefes
 
 - **4 novos arquétipos + shinobis básicos (`src/game/enemies.ts`):** além de Ronin, Kunoichi e Samurai, o jogo conta com **Arqueiro Shinobi** (mantém distância ideal e dispara flechas telegrafadas), **Monge de Pedra** (tanque lento com impacto curto telegrafado), **Espectro** (emboscada com fase/teleporte curto) e **Corvo Espião** (aplica marca temporária no jogador que acelera inimigos próximos), integrados com spritesheets Anime 2D HD `_full` e fallback seguro.
-- **Introdução gradual em 6 etapas e orçamento de spawn (`src/game/spawner.ts`):** os arquétipos entram progressivamente (`0s` Shinobis básicos → `45s` Arqueiro → `90s` Monge → `135s` Espectro → `180s` Corvo → `225s` formações combinadas), respeitando custos configuráveis por arquétipo e tetos simultâneos/por onda para evitar spam injusto.
-- **Chefes em 4 etapas (`src/game/bosses.ts`):** **Oni Samurai** e **Mestre do Genjutsu** possuem 4 ataques especiais cada seguindo o ciclo **Preparação → Telegraph com geometria exata → Execução → Recuperação com janela de vulnerabilidade** (`+30%` a `+45%` de dano recebido).
+- **Introdução gradual em 6 etapas e orçamento de spawn (`src/game/spawner.ts`):** os arquétipos se tornam **elegíveis** progressivamente (`0s` Shinobis básicos → `45s` Arqueiro → `90s` Monge → `135s` Espectro → `180s` Corvo → `225s` formações combinadas; a estreia depende do orçamento da onda, não é forçada no segundo exato), respeitando custos configuráveis por arquétipo e tetos simultâneos/por onda para evitar spam injusto.
+- **Chefes em 4 etapas (`src/game/bosses.ts`):** **Oni Samurai** e **Mestre do Genjutsu** possuem 4 ataques especiais cada seguindo o ciclo **Preparação → Aviso visual (telegraph) → Execução → Recuperação com janela de vulnerabilidade** (`+30%` a `+40%` de dano recebido). Um chefe surge a cada 60 s, alternando entre os dois.
 
 ## Eventos Dinâmicos e Cards Especiais
 
@@ -91,4 +109,5 @@ O [workflow de CI](.github/workflows/ci.yml) executa `npm ci`, checagem de tipos
 ## Documentação
 
 - [Especificações em `docs/spec/`](docs/spec/README.md): [catálogo de jutsus](docs/spec/catalogo-jutsus.md), [eventos dinâmicos](docs/spec/eventos-dinamicos.md) e [Cards Especiais](docs/spec/cards-especiais.md).
+- [Roadmap e encerramento do ciclo](docs/roadmap.md): o que está pronto, o que falta e prioridades.
 - [GDD de Patentes e Elementos](docs/gdd-patentes-elementos.md), [Direção de Arte](docs/art-direction.md), [Animações de Inimigos](docs/art-enemies.md), [Backlog](docs/backlog.md) e [ADR da stack inicial](docs/adr/0001-stack-inicial.md).

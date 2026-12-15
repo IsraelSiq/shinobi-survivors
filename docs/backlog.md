@@ -2,7 +2,9 @@
 
 Backlog priorizado a partir do [GDD](gdd-patentes-elementos.md) e da [especificação detalhada](spec/README.md). Cada história tem ID estável (`SS-xxx`), dependências, tamanho e critérios de aceite. **P** = até meio dia, **M** = 1–2 dias e **G** = 3+ dias de trabalho humano.
 
-> Regra geral de aceite para todas as histórias: lógica pura (sorteio, regras, números) testada no Vitest sem Phaser; `npm test` e `npm run build` passando; textos da UI em português; funciona com teclado e com toque.
+> Estado consolidado, o que falta e prioridades: [roadmap](roadmap.md). As fases desta página são as **fases históricas do backlog**; as “Fases 0–6” do plano de evolução (issues #19–#25) são outra numeração.
+
+> Regra geral de aceite para todas as histórias: lógica pura (sorteio, regras, números) testada no Vitest sem Phaser; `npm test` e `npm run build` passando; textos da UI em português; funciona com teclado e com toque. *(Na `main`, o toque cobre só joystick e cards; esquiva e Ultimate por toque estão pendentes.)*
 
 ## Visão por Fase
 
@@ -107,7 +109,7 @@ Escopo base da Fase 2 já integrado na `main`, mantido aqui para rastrear depend
 
 | ID | História | Critérios de aceite | Dep. | Tam. |
 | :--- | :--- | :--- | :--- | :---: |
-| SS-080 | **Barra de carga + ativação** (`Q` / botão mobile) | Carga conforme o [catálogo §7](spec/catalogo-jutsus.md#7-ultimate-golpe-carregado); 1s de invulnerabilidade | — | M |
+| SS-080 | **Barra de carga + ativação** (`R`; botão de toque pendente) | Carga conforme o [catálogo §7](spec/catalogo-jutsus.md#7-ultimate-golpe-carregado); 1,4 s de invulnerabilidade desde o início da conjuração | — | M |
 | SS-081 | **6 Ultimates** (neutra + 5 elementos) e cálculo do elemento principal | Teste do desempate do elemento principal | SS-080, Fase 2 | G |
 | SS-082 | **Versão fundida** da Ultimate (Fusão Dupla Nv. 10) | +50% de dano e visual da fusão | SS-081, SS-052 | M |
 
@@ -185,4 +187,4 @@ Escopo base da Fase 2 já integrado na `main`, mantido aqui para rastrear depend
 | D5 — Slot de Pacto próprio | idem | SS-100 |
 | D8 — duração alvo da run | idem | SS-140, SS-141 |
 | Nomes das 6 Fusões Triplas propostas | [catálogo §4.2](spec/catalogo-jutsus.md#42-fusões-triplas-kage--lvl-80) | SS-133 |
-| Design da Vila Shinobi | GDD §7 | E15 |
+| Design da Vila Shinobi | [GDD §8](gdd-patentes-elementos.md#8-meta-progressão--vila-shinobi-em-definição) | E15 |
