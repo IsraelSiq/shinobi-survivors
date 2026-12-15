@@ -7,6 +7,7 @@ Esta pasta detalha o [GDD de Patentes e Elementos](../gdd-patentes-elementos.md)
 | [`catalogo-jutsus.md`](catalogo-jutsus.md) | Regras gerais de cards/slots e catálogo completo de jutsus por tier (Aprendiz → Kage), fusões, habilidades especiais, invocações e Ultimates. |
 | [`eventos-dinamicos.md`](eventos-dinamicos.md) | Agenda, tipos, regras de sucesso/falha, escala e recompensa dos Eventos Dinâmicos na run. |
 | [`cards-especiais.md`](cards-especiais.md) | Pool de Cards Especiais (Poderes Oculares, Invocações, Jutsus Proibidos), raridades, pesos e tabela de condições raras. |
+| [`../roadmap.md`](../roadmap.md) | Estado real da `main`: o que está pronto, o que falta, prioridades P0–P3 e divergências entre spec e código. |
 | [`../backlog.md`](../backlog.md) | Backlog priorizado em épicos e histórias, com dependências e critérios de aceite. |
 
 ## Convenções

@@ -204,6 +204,8 @@ Os pactos vêm dos [Cards Especiais](cards-especiais.md). Ocupam o **Slot de Pac
 
 ### 6.1 Energia Natural
 
+> **Estado na `main`:** o Modo Sábio é o bônus permanente do Pacto do Sapo ou da Serpente no Nv. 10. O medidor abaixo, a tecla `E` e o Pacto do Falcão ainda não existem (ver [roadmap](../roadmap.md)).
+
 - **Medidor de Energia Natural** de 0 a 100, que só existe com o pacto no Nv. 10.
 - Enche **+20/s parado** e +5/s andando sem ter levado dano nos últimos 3s. Esvazia 10 ao levar dano.
 - Cheio: ativa o **Modo Sábio** por 15s, depois recarrega por 30s. Ativa automaticamente, ou manualmente na tecla `E` *(decisão D6)*.
@@ -221,7 +223,7 @@ Os pactos vêm dos [Cards Especiais](cards-especiais.md). Ocupam o **Slot de Pac
 É separada do Modo Sábio, como diz o GDD. Todo shinobi tem uma Ultimate desde o Lvl 1, e ela não ocupa slot.
 
 - **Carga:** de 0 a 100. +1 por abate, +8 por elite, +25 por chefe e +1 a cada 200 de dano causado. Não carrega durante o Modo Sábio.
-- **Ativação:** tecla `R` quando a barra atingir 100%. O jogador fica invulnerável por 1s durante a animação.
+- **Ativação:** tecla `R` quando a barra atingir 100%. O jogador fica invulnerável por **1,4 s** a partir do início da conjuração (`GameScene.tryUltimate`). Não há botão de toque para a Ultimate.
 - **Efeito:** definido pelo **elemento principal**, que é o elemento com mais níveis somados (desempate: o escolhido primeiro).
 
 | Elemento principal | Ultimate | Efeito |
@@ -233,6 +235,7 @@ Os pactos vêm dos [Cards Especiais](cards-especiais.md). Ocupam o **Slot de Pac
 | Raio | **Mil Trovões** | Raio em todos os inimigos visíveis |
 | Vento | **Lâmina do Horizonte** | Corte horizontal que atravessa o mapa inteiro |
 | Fusão Dupla Nv. 10 | Versão fundida da Ultimate (+50% dano e visual da fusão) | — |
+| Fusão Tripla Nv. 10 | **Ultimate Suprema** (+80% dano, cor dourada), com prioridade sobre a fundida | — |
 
 ## 8. Modelo de Dados Sugerido
 

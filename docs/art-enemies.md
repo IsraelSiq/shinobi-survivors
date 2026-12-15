@@ -2,7 +2,7 @@
 
 Referência de arte dos inimigos e chefes de Shinobi Survivors. Prepara a Fase 0 ([#19](https://github.com/IsraelSiq/shinobi-survivors/issues/19)) e a Fase 4 ([#23](https://github.com/IsraelSiq/shinobi-survivors/issues/23)). Siga primeiro as regras gerais de [`art-direction.md`](art-direction.md): estilo Anime 2D HD, densidade 2×, paleta, grade, âncoras e pipeline. Este documento só detalha os inimigos.
 
-Este documento não altera nenhum sprite nem nada em `src/`. O inventário reflete `main` após a integração das folhas `_full` e dos arquétipos de inimigos e chefes (PRs #28, #30 e #31).
+Pendências de arte priorizadas: [roadmap §5.2](roadmap.md#52-arte). Este documento não altera nenhum sprite nem nada em `src/`. O inventário reflete `main` após a integração das folhas `_full` e dos arquétipos de inimigos e chefes (PRs #28, #30 e #31).
 
 ## 1. Inventário atual
 

@@ -19,6 +19,11 @@ O projeto é um jogo *survivor-like* (*bullet heaven*) com temática shinobi ori
    - Fase 1 mantém custo zero e funcionamento 100% offline (recordes, tempo máximo, kills, runs).
    - Fase 2 adiciona autenticação, cloud save e ranking global com Supabase sem acoplar o loop do jogo.
 
+## Estado na `main`
+
+- **Entregue:** TypeScript + Phaser 3 + Vite, testes com Vitest, build estático em `dist/` e recordes em `localStorage`.
+- **Ainda não entregue:** Capacitor (Android/iOS), Supabase (autenticação, cloud save, ranking), PWA/offline instalável e áudio. Continuam como direção, não como funcionalidade. O joystick virtual existe, mas esquiva e Ultimate por toque estão pendentes. Ver [roadmap](../roadmap.md).
+
 ## Alternativas Consideradas
 
 - **Canvas 2D puro:** menor bundle, mas exige reimplementar câmera, física, grupos/pools e gerenciamento de cenas.

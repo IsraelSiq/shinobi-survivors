@@ -2,6 +2,12 @@
 
 Detalha a seção 6 do [GDD](../gdd-patentes-elementos.md). Cards Especiais formam um **pool raro**, oferecido **só** pelo Pergaminho Selado dos [Eventos Dinâmicos](eventos-dinamicos.md). Eles nunca aparecem no level-up normal. Depois de adquirido, um Card Especial **evolui pelos cards normais** de level-up até o Nv. 10.
 
+> **Estado na `main`** (ver [roadmap](../roadmap.md)): esta spec descreve o design completo; o código implementa um subconjunto.
+> - O Pergaminho mostra **até 3** opções. **Recusar cura até 30 HP** (não concede +1 nível).
+> - Catálogo atual com **8 especiais**: Olho Carmesim, Olho da Névoa e Olho Astral; Pacto do Sapo e Pacto da Serpente; Portões Internos e Selo do Ceifador; Tronco Explosivo. Os demais Olhos, o Pacto do Falcão, os outros Jutsus Proibidos e os cards de reserva especiais ainda não existem.
+> - Sorteio atual: um Olho elegível pode entrar se passar no teste de chance (**14% + 3 p.p. por falha, teto de 35%**); as demais vagas são preenchidas com outros especiais em ordem aleatória. Os pesos por categoria (§2) e o viés por evento (§2.1) **não** estão implementados.
+> - Modo Sábio = evolução do pacto no Nv. 10; não há medidor de Energia Natural.
+
 ## 1. Pergaminho Selado
 
 1. Ao abrir, mostra **3 cards** sorteados do pool especial (§2), e o jogo pausa como no level-up.
