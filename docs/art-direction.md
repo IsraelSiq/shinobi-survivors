@@ -50,7 +50,9 @@ O `pack.json` usa URLs relativas `assets/…`, chaves `art_*` e grades sem espa�
   | `art_shinobi_idle_right` | 42–45 | 6 fps, loop; quadros anteriores |
   | `art_shinobi_idle_up` | 46–49 | 6 fps, loop; quadros anteriores |
 
-  Os idles de direita e cima foram preservados porque a folha nova só traz idle frontal. O jogo continua espelhando a direita para a esquerda. Dash e ataque são registrados no pack de arte, mas o jogo ainda não os aciona.
+  Em jogo, a prioridade é dash, ataque, corrida direcional e, por último, idle frontal. A corrida usa oito quadros por direção e espelha a corrida da direita para a esquerda. Quando o shinobi está parado, sem esquivar nem atacar, usa `art_shinobi_idle_down` sem espelhamento, mantendo a roupa azul nova independentemente da última direção. Os idles antigos de direita e cima continuam no pack, mas não são usados pelo protagonista.
+
+  O jogo inicia `art_shinobi_dash` do primeiro quadro ao esquivar e acelera a reprodução durante a esquiva. A animação `art_shinobi_attack` é acionada ao concluir a conjuração de jutsus e do Ultimate e ao executar fusões duplas, técnicas Anbu e fusões triplas (Kage), inclusive em movimento. O disparo de kunai também aciona o ataque quando o shinobi está parado, mas não tem prioridade sobre a corrida.
 
 - **Inimigos**: 4×1, `_move` (8 fps) ou `_drift` para o fantasma (6 fps), em loop. **Chefes**: 4×2, `_ready` / `_float` em loop a 7 fps; `_attack` / `_cast` uma vez a 10 fps.
 - **Invocações**: 4×1, sapo `_hop`, corvo `_fly`, lobo `_run`, 8 fps em loop. **VFX**: 4×1, `_play`, 12 fps uma vez; efeitos e projéteis direcionais apontam para +X.
